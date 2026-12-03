@@ -1,7 +1,5 @@
 package com.caresync.app.data
 
-package com.caresync.app.data
-
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
@@ -19,7 +17,7 @@ data class LinkCode(val code: String, val expiresAtMillis: Long)
  * Only a SHA-256 hash of the code is stored, in careInvitations/{codeHash}.
  */
 object LinkCodeRepository {
-    private val db = FirebaseFirestore.getInstance()
+    private val db: FirebaseFirestore get() = FirebaseFirestore.getInstance()
     private val random = SecureRandom()                 // secure random numbers, not guessable like Random()
     private const val CODE_LIFETIME_MS = 15 * 60 * 1000L // 15 minutes
 
