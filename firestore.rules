@@ -1,9 +1,102 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+
+    // ---------- Helper functions ----------
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // A caregiver can see a patient's data only if an ACTIVE link exists.
+    // Link doc ID format: patientId_caregiverId (see ERD v2).
+    // Only call this after signedIn() is true (canRead does this).
+    function isLinkedCaregiver(patientId) {
+      let relPath = /databases/$(database)/documents/careRelationships/$(patientId + '_' + request.auth.uid);
+      return exists(relPath) && get(relPath).data.status == 'active';
+    }
+
+    // signedIn() is checked FIRST, so isLinkedCaregiver (and its let) never runs when logged out
+    function canRead(patientId) {
+      return signedIn() && (isSelf(patientId) || isLinkedCaregiver(patientId));
+    }
+
+    // ---------- users ----------
+    match /users/{userId} {
+      allow read: if canRead(userId);
+      allow create: if isSelf(userId)
+                    && request.resource.data.userId == userId
+                    && request.resource.data.role in ['patient', 'caregiver'];
+      allow update: if isSelf(userId)
+                    && request.resource.data.userId == resource.data.userId   // owner can't change
+                    && request.resource.data.role == resource.data.role;      // role can't change
+      allow delete: if false;
+    }
+
+    // ---------- devices (FCM tokens) ----------
+    match /devices/{deviceId} {
+      allow read, delete: if isSelf(resource.data.userId);
+      allow create: if isSelf(request.resource.data.userId);
+      allow update: if isSelf(resource.data.userId)
+                    && request.resource.data.userId == resource.data.userId;  // can't reassign to another user
+    }
+
+    // ---------- medications ----------
+    match /medications/{medId} {
+      allow read: if canRead(resource.data.patientId);
+      allow create: if isSelf(request.resource.data.patientId);
+      allow update: if isSelf(resource.data.patientId)
+                    && request.resource.data.patientId == resource.data.patientId;
+      allow delete: if false;   // archived (status = discontinued), never deleted
+    }
+
+    // ---------- schedules ----------
+    match /schedules/{scheduleId} {
+      allow read: if canRead(resource.data.patientId);
+      allow create: if isSelf(request.resource.data.patientId);
+      allow update: if isSelf(resource.data.patientId)
+                    && request.resource.data.patientId == resource.data.patientId;
+      allow delete: if false;
+    }
+
+    // ---------- doseLogs ----------
+    // 'late' is display-only and 'missed' is computed by the caregiver app (or a future
+    // Cloud Function using the Admin SDK, which bypasses rules), so clients can never write them.
+    match /doseLogs/{logId} {
+      allow read: if canRead(resource.data.patientId);
+      allow create: if isSelf(request.resource.data.patientId)
+                    && request.resource.data.status in ['scheduled', 'patient_reported', 'skipped'];
+      allow update: if isSelf(resource.data.patientId)
+                    && request.resource.data.patientId == resource.data.patientId
+                    && request.resource.data.status in ['scheduled', 'patient_reported', 'skipped'];
+      allow delete: if false;
+    }
+
+    // ---------- careRelationships ----------
+    match /careRelationships/{relId} {
+      allow read: if isSelf(resource.data.patientId) || isSelf(resource.data.caregiverId);
+      // Patient can only revoke (status + revokedAt), nothing else
+      allow update: if isSelf(resource.data.patientId)
+                    && request.resource.data.status == 'revoked'
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revokedAt']);
+      allow create, delete: if false;   // creating links comes in CARE-32
+    }
+
+    // ---------- careInvitations (CARE-31: app-generated link codes) ----------
+    match /careInvitations/{inviteId} {
+      // Patient creates their own code: unused, expires within 15 min (+1 min for clock drift)
+      allow create: if isSelf(request.resource.data.patientId)
+                    && request.resource.data.usedAt == null
+                    && request.resource.data.expiresAt <= request.time + duration.value(16, 'm');
+      // Patient can view their own codes
+      allow read: if isSelf(resource.data.patientId);
+      // Patient can only mark their own code as used. expiresAt, codeHash, patientId can't change.
+      allow update: if isSelf(resource.data.patientId)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedAt']);
+      allow delete: if false;
+    }
+
+    // ---------- linkAttempts ----------
+    match /linkAttempts/{userId} {
+      allow read, write: if false;   // reserved for the lockout (CARE-32)
     }
   }
 }
