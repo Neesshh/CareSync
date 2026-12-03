@@ -29,6 +29,9 @@ fun PlaceholderHome(title: String, onSignOut: () -> Unit) {
         Text(title, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Text("(Placeholder: real screen coming soon)", fontSize = 18.sp)
 
+        // Sprint 2 permission guard (CARE-62)
+        AlarmPermissionsBanner()
+
         // Sprint 2 test trigger (CARE-56) — remove once real Patient/Caregiver screens replace PlaceholderHome
         Button(
             onClick = {
