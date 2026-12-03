@@ -1,16 +1,83 @@
 # CareSync
-Android medication reminder app for seniors with a caregiver portal (Kotlin, Jetpack Compose, Firebase)
 
+Medication reminders for seniors, with peace of mind for the people who care about them.
 
+Android app · Kotlin · Jetpack Compose · Firebase
 
+## Contents
+- [Introduction](#introduction)
+- [Features](#features)
+- [Technologies](#technologies)
+- [Installation](#installation)
+- [Development Setup](#development-setup)
+- [License](#license)
+- [Contributors](#contributors)
+- [Project Status](#project-status)
+- [Known Issues and Roadmap](#known-issues-and-roadmap)
 
+## Introduction
 
+Independent seniors and patients experiencing cognitive decline struggle to manage complex medication schedules. Their remote adult children or caregivers worry about missed doses and double dosing, but don't have a way to help without constantly nagging.
 
+CareSync is a dual-sided native Android app. The patient gets a simple, high-contrast interface with medication alarms that are hard to miss. A linked caregiver account quietly gets notified only if a dose is missed, creating a safety net that protects the patient without overwhelming them.
 
+## Features
 
+### Accounts and caregiver linking
+- Patients and caregivers can create an account and sign in with email and password
+- Users pick their role (patient or caregiver) when they sign up
+- Patients can generate a 6-digit link code (expires in 15 minutes) to connect with a caregiver
+- Security rules make sure users only see their own data, and caregivers can only read data from patients they're linked to
 
+### Alarms and notifications
+- Medication alarms ring on time using Android's alarm clock system, even when the app is closed or the phone is locked
+- Each alarm notification shows the medication name and dose (like "Low Dose Aspirin · 81 mg")
+- Tapping the notification opens CareSync right to the home screen
+- On Android 13 and newer, the app asks for notification permission, and a banner on the home screen takes users straight to the settings if alarms or notifications are turned off
 
+### Theme and branding
+- Custom CareSync logo and app icon
+- High-contrast color theme and Inter typography designed for easy reading
+- Splash screen with the CareSync logo when the app opens
 
+### Data models
+> Nelson
+
+### Backend and testing tools
+> Albert
+
+## Technologies
+
+| Area | What we used |
+| Language | Kotlin |
+| UI | Jetpack Compose, Material 3 |
+| Authentication | Firebase Authentication (email/password) |
+| Database | Cloud Firestore |
+| Security | Firestore Security Rules |
+| Alarms | Android AlarmManager (`setAlarmClock`), notifications |
+| Splash screen | AndroidX Core SplashScreen |
+| Local testing | Firebase Emulator Suite |
+| Backend functions | Cloud Functions for Firebase (Node.js) |
+| Design | Figma |
+| Project management | Jira, GitHub |
+
+> Teammates: add anything you used that's missing
+
+## Installation
+
+CareSync isn't on the Google Play Store yet, so it's installed from an APK file.
+
+Requirements: an Android phone running Android 8.0 or newer.
+
+1. Download the latest `CareSync.apk` from the team's release link
+2. Open the file on your phone. If Android asks, allow your browser or file app to install unknown apps
+3. Tap Install, then Open
+4. When CareSync asks, allow Notifications so you get medication reminders
+5. On Android 14 and newer, turn on Alarms & reminders for CareSync when prompted (or in Settings > Apps > CareSync), so alarms ring on time
+
+Getting started:
+- Patients: tap "New here? Create an account", choose Patient, and sign in. Tap Link a Caregiver to get a code to share with a family member or caregiver.
+- Caregivers: create an account and choose Caregiver. Linking with a patient's code is coming soon.
 
 ## Development Setup
 
@@ -42,7 +109,7 @@ The app won't build without this file, and it's left out of the repo on purpose.
 1. Go to File > Open and pick the `CareSync` folder.
 2. Let Gradle sync finish. The first time can take a while (5-10 minutes is normal).
 3. If Android Studio pops up asking to upgrade Gradle, the Android Gradle Plugin, or any library, just close it. We change versions as a team so nobody's build breaks.
-4. When something shows up red and you hit Alt+Enter, pick **Import**. Don't pick "Add dependency". It adds new library versions that don't work with our setup (we found this out the hard way).
+4. When something shows up red and you hit Alt+Enter, pick Import. Don't pick "Add dependency". It adds new library versions that don't work with our setup (we found this out the hard way).
 
 ### 4. Run it
 1. Plug in your phone (or pair it over Wi-Fi) and accept the USB debugging prompt on the phone.
@@ -118,3 +185,31 @@ To add a new screen, check the comment at the top of `CareSyncApp()` in `MainAct
 | Errors about `compileSdk` or the Gradle plugin version | Usually from clicking "Add dependency". Run `git diff gradle/libs.versions.toml app/build.gradle.kts` and undo whatever got added. |
 | `PERMISSION_DENIED` from Firestore | The security rules blocked it. Make sure you're signed in and only reading your own data. If it still fails, ask in Discord. |
 | Test alarm or notifications don't show up | Turn on Notifications and Alarms & reminders for CareSync in your phone's settings. |
+
+## License
+
+> Nelson
+
+## Contributors
+
+> Nelson
+
+## Project Status
+
+CareSync is in Alpha and under active development as a Full Sail University capstone project.
+
+Working now:
+- Sign up and log in as a patient or caregiver
+- Patients can generate a link code for a caregiver
+- Test medication alarms that fire even when the app is closed or the phone is locked
+- Notification and alarm permission handling for Android 13+ and 14+
+
+Coming next:
+- Caregivers entering a link code to connect with a patient
+- Adding medications and schedules
+- Logging doses (taken or skipped)
+- Caregiver dashboard and missed-dose alerts
+
+## Known Issues and Roadmap
+
+> Albert
