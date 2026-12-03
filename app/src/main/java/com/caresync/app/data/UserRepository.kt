@@ -10,8 +10,7 @@ import java.util.TimeZone
  * Document ID = the user's Firebase Auth UID, so each user has exactly one profile.
  */
 object UserRepository {
-    private val db = FirebaseFirestore.getInstance()
-
+    private val db: FirebaseFirestore get() = FirebaseFirestore.getInstance()
     /**
      * Creates the user's profile right after sign-up.
      * - name is saved as first / middle / last to match the Name data class
