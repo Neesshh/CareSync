@@ -1,5 +1,6 @@
 package com.caresync.app
 
+import com.caresync.app.ui.home.NotificationPermissionPrompt
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
                 // innerPadding keeps content away from the status bar and navigation bar
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
+                        NotificationPermissionPrompt()
                         CareSyncApp()
                     }
                 }

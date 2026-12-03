@@ -35,6 +35,8 @@ fun PlaceholderHome(
         Text(title, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Text("(Placeholder: real screen coming soon)", fontSize = 18.sp)
 
+        // Sprint 2 permission guard (CARE-62)
+        AlarmPermissionsBanner()
         // Patients only (CARE-31): opens the link code screen. Caregivers don't get this button.
         onLinkCaregiver?.let {
             Button(onClick = it, modifier = Modifier.fillMaxWidth().height(56.dp)) {
