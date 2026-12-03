@@ -16,9 +16,15 @@ import com.caresync.app.services.AlarmScheduler
 /**
  * TEMPORARY: stands in for the real Patient Home / Caregiver Dashboard.
  * When those screens are ready, replace the "home" line in CareSyncApp() (MainActivity.kt).
+ *
+ * @param onLinkCaregiver if not null, shows a "Link a Caregiver" button (patients only, CARE-31)
  */
 @Composable
-fun PlaceholderHome(title: String, onSignOut: () -> Unit) {
+fun PlaceholderHome(
+    title: String,
+    onSignOut: () -> Unit,
+    onLinkCaregiver: (() -> Unit)? = null
+) {
     val context = LocalContext.current
 
     Column(
@@ -31,6 +37,12 @@ fun PlaceholderHome(title: String, onSignOut: () -> Unit) {
 
         // Sprint 2 permission guard (CARE-62)
         AlarmPermissionsBanner()
+        // Patients only (CARE-31): opens the link code screen. Caregivers don't get this button.
+        onLinkCaregiver?.let {
+            Button(onClick = it, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                Text("Link a Caregiver", fontSize = 20.sp)
+            }
+        }
 
         // Sprint 2 test trigger (CARE-56) — remove once real Patient/Caregiver screens replace PlaceholderHome
         Button(

@@ -17,6 +17,7 @@ import com.caresync.app.data.UserRole
 import com.caresync.app.ui.auth.LoginScreen
 import com.caresync.app.ui.auth.SignUpScreen
 import com.caresync.app.ui.home.PlaceholderHome
+import com.caresync.app.ui.patient.LinkCaregiverScreen
 import com.caresync.app.ui.theme.CareSyncTheme
 
 /** App entry point. Sets the theme and shows CareSyncApp(), which handles which screen is visible. */
@@ -91,8 +92,13 @@ fun CareSyncApp() {
                     role = null
                     roleChecked = false
                     screen = "login"
-                }
+                },
+                // CARE-31: only patients get the "Link a Caregiver" button
+                onLinkCaregiver = if (role == UserRole.PATIENT) { { screen = "linkCode" } } else null
             )
         }
+
+        // CARE-31: patient shares a one-time code with their caregiver
+        "linkCode" -> LinkCaregiverScreen(onBack = { screen = "home" })
     }
 }
