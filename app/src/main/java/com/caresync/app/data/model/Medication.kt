@@ -1,8 +1,6 @@
 package com.caresync.app.data.model
 
-import java.sql.Timestamp
-import java.text.DateFormat
-
+import com.google.firebase.Timestamp
 
 @Suppress("unused")
 data class Medication(
