@@ -1,25 +1,42 @@
 package com.caresync.app.ui.auth
 
 import android.util.Patterns
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.caresync.app.data.AuthRepository
 import com.caresync.app.data.UserRepository
 import com.caresync.app.data.UserRole
+import com.caresync.app.ui.theme.CareSyncTheme
 
 /**
  * Sign-up screen: name, email, password, and Patient/Caregiver choice.
@@ -48,31 +65,31 @@ fun SignUpScreen(
             .verticalScroll(rememberScrollState()),   // scrolls on small phones / large text
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Create Account", fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Text("Create Account", style= MaterialTheme.typography.headlineMedium)
 
         OutlinedTextField(
             value = name, onValueChange = { name = it },
-            label = { Text("Full name") }, singleLine = true,
-            textStyle = TextStyle(fontSize = 20.sp),
+            label = { Text("Full name", style=MaterialTheme.typography.labelSmall) }, singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
             value = email, onValueChange = { email = it },
-            label = { Text("Email") }, singleLine = true,
-            textStyle = TextStyle(fontSize = 20.sp),
+            label = { Text("Email", style=MaterialTheme.typography.labelSmall) }, singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),   // shows the @ keyboard
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
             value = password, onValueChange = { password = it },
-            label = { Text("Password (6+ characters)") }, singleLine = true,
-            textStyle = TextStyle(fontSize = 20.sp),
+            label = { Text("Password (6+ characters)", style=MaterialTheme.typography.labelSmall) }, singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium,
             visualTransformation = PasswordVisualTransformation(),   // shows dots instead of letters
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
         )
 
-        Text("I am a:", fontSize = 20.sp)
+        Text("I am a:", style=MaterialTheme.typography.bodyMedium)
         RoleOption("Patient", role == UserRole.PATIENT) { role = UserRole.PATIENT }
         RoleOption("Caregiver", role == UserRole.CAREGIVER) { role = UserRole.CAREGIVER }
 
@@ -103,11 +120,11 @@ fun SignUpScreen(
             enabled = !loading,   // disabled while loading so they can't tap twice
             modifier = Modifier.fillMaxWidth().height(56.dp)
         ) {
-            Text(if (loading) "Creating account..." else "Sign Up", fontSize = 20.sp)
+            Text(if (loading) "Creating account..." else "Sign Up", style=MaterialTheme.typography.bodyMedium)
         }
 
         TextButton(onClick = onGoToLogin, modifier = Modifier.fillMaxWidth()) {
-            Text("Already have an account? Log in", fontSize = 18.sp)
+            Text("Already have an account? Log in", style=MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -124,7 +141,7 @@ private fun RoleOption(label: String, selected: Boolean, onSelect: () -> Unit) {
     ) {
         RadioButton(selected = selected, onClick = null)   // null: the Row handles the tap
         Spacer(Modifier.width(12.dp))
-        Text(label, fontSize = 20.sp)
+        Text(label, style=MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -135,4 +152,13 @@ private fun validate(name: String, email: String, password: String, role: UserRo
     password.length < 6 -> "Password must be at least 6 characters."
     role == null -> "Please choose Patient or Caregiver."
     else -> null
+}
+
+@Preview(showBackground = true)
+@Composable
+fun SignUpScreenPreview()
+{
+    CareSyncTheme {
+        SignUpScreen(onSignedUp = {}, onGoToLogin = {})
+    }
 }
