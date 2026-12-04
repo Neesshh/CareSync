@@ -34,6 +34,7 @@ CareSync is a dual-sided native Android app. The patient gets a simple, high-con
 - Each alarm notification shows the medication name and dose (like "Low Dose Aspirin · 81 mg")
 - Tapping the notification opens CareSync right to the home screen
 - On Android 13 and newer, the app asks for notification permission, and a banner on the home screen takes users straight to the settings if alarms or notifications are turned off
+- Scheduled alarms are saved locally and automatically restored after a phone restart, so patients don't miss reminders after rebooting
 
 ### Theme and branding
 - Custom CareSync logo and app icon
@@ -121,7 +122,7 @@ The app won't build without this file, and it's left out of the repo on purpose.
 2. Pick your phone in the device dropdown at the top and hit Run.
 3. You should land on the login screen. Tap "New here? Create an account." to make your own test account.
 
-If you're testing alarms or notifications, go into your phone's Settings > Apps > CareSync and turn on Notifications and Alarms & reminders.
+When you first launch the app on Android 13+, allow Notifications when prompted. On Android 14+, tap **Fix in Settings** on the home screen banner to enable Alarms & reminders for CareSync.
 
 ### 5. Run the tests
 ```bash
@@ -173,7 +174,7 @@ Having `CARE-XX` in the branch name, commits, and PR title links everything to t
 app/src/main/java/com/caresync/app/
 ├── data/          # repositories (Firebase calls) and data models
 │   └── model/     # User, Medication, Schedule, DoseLog, Name
-├── services/      # alarms and notifications
+├── services/      # alarms, notifications, and reboot recovery
 ├── ui/
 │   ├── auth/      # login and sign up
 │   ├── home/      # home screens
@@ -207,7 +208,7 @@ CareSync is in **Alpha** and under active development as a Full Sail University 
 **Working now:**
 - Sign up and log in as a patient or caregiver
 - Patients can generate a link code for a caregiver
-- Test medication alarms that fire even when the app is closed or the phone is locked
+- Test medication alarms that fire even when the app is closed or the phone is locked, and automatically restore after a device reboot
 - Notification and alarm permission handling for Android 13+ and 14+
 - CareSync splash screen, app icon, and theme typography on the login and sign-up screens
 - Automatic tests and APK builds on every pull request (GitHub Actions)
