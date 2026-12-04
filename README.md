@@ -209,6 +209,8 @@ CareSync is in **Alpha** and under active development as a Full Sail University 
 - Patients can generate a link code for a caregiver
 - Test medication alarms that fire even when the app is closed or the phone is locked
 - Notification and alarm permission handling for Android 13+ and 14+
+- CareSync splash screen, app icon, and theme typography on the login and sign-up screens
+- Automatic tests and APK builds on every pull request (GitHub Actions)
 
 **Coming next:**
 - Caregivers entering a link code to connect with a patient
