@@ -2,7 +2,7 @@
 
 Medication reminders for seniors, with peace of mind for the people who care about them.
 
-Android app · Kotlin · Jetpack Compose · Firebase
+**Android app · Kotlin · Jetpack Compose · Firebase**
 
 ## Contents
 - [Introduction](#introduction)
@@ -41,14 +41,19 @@ CareSync is a dual-sided native Android app. The patient gets a simple, high-con
 - Splash screen with the CareSync logo when the app opens
 
 ### Data models
-> Nelson
+- **User profiles:** CareSync's data model separates patients from caregivers
+- **Medications and schedules:** separate models describe each medication and when its doses are scheduled
+- **Dose logs:** every dose is saved as its own record
 
-### Backend and testing tools
-> Albert
+### Testing and continuous integration
+- **Offline testing and sample data:** the Firebase Emulator Suite (Auth, Firestore, Functions) and automatic sample data seeding (`DatabaseSeederTest`) let the team test patient and caregiver accounts without touching live data or hitting usage limits
+- **UI smoke tests:** Jetpack Compose UI tests check that the main screens load and that buttons take users to the right screen without crashing
+- **Continuous integration:** GitHub Actions runs the unit tests and builds a downloadable debug APK on every pull request, so broken code gets caught before it's merged
 
 ## Technologies
 
 | Area | What we used |
+|---|---|
 | Language | Kotlin |
 | UI | Jetpack Compose, Material 3 |
 | Authentication | Firebase Authentication (email/password) |
@@ -58,26 +63,26 @@ CareSync is a dual-sided native Android app. The patient gets a simple, high-con
 | Splash screen | AndroidX Core SplashScreen |
 | Local testing | Firebase Emulator Suite |
 | Backend functions | Cloud Functions for Firebase (Node.js) |
+| Testing | JUnit, Compose UI tests |
+| CI/CD | GitHub Actions |
 | Design | Figma |
 | Project management | Jira, GitHub |
-
-> Teammates: add anything you used that's missing
 
 ## Installation
 
 CareSync isn't on the Google Play Store yet, so it's installed from an APK file.
 
-Requirements: an Android phone running Android 8.0 or newer.
+**Requirements:** an Android phone running Android 8.0 or newer.
 
 1. Download the latest `CareSync.apk` from the team's release link
-2. Open the file on your phone. If Android asks, allow your browser or file app to install unknown apps
-3. Tap Install, then Open
-4. When CareSync asks, allow Notifications so you get medication reminders
-5. On Android 14 and newer, turn on Alarms & reminders for CareSync when prompted (or in Settings > Apps > CareSync), so alarms ring on time
+2. Open the file on your phone. If Android asks, allow your browser or file app to **install unknown apps**
+3. Tap **Install**, then **Open**
+4. When CareSync asks, allow **Notifications** so you get medication reminders
+5. On Android 14 and newer, turn on **Alarms & reminders** for CareSync when prompted (or in Settings > Apps > CareSync), so alarms ring on time
 
-Getting started:
-- Patients: tap "New here? Create an account", choose Patient, and sign in. Tap Link a Caregiver to get a code to share with a family member or caregiver.
-- Caregivers: create an account and choose Caregiver. Linking with a patient's code is coming soon.
+**Getting started:**
+- **Patients:** tap "New here? Create an account", choose **Patient**, and sign in. Tap **Link a Caregiver** to get a code to share with a family member or caregiver.
+- **Caregivers:** create an account and choose **Caregiver**. Linking with a patient's code is coming soon.
 
 ## Development Setup
 
@@ -109,7 +114,7 @@ The app won't build without this file, and it's left out of the repo on purpose.
 1. Go to File > Open and pick the `CareSync` folder.
 2. Let Gradle sync finish. The first time can take a while (5-10 minutes is normal).
 3. If Android Studio pops up asking to upgrade Gradle, the Android Gradle Plugin, or any library, just close it. We change versions as a team so nobody's build breaks.
-4. When something shows up red and you hit Alt+Enter, pick Import. Don't pick "Add dependency". It adds new library versions that don't work with our setup (we found this out the hard way).
+4. When something shows up red and you hit Alt+Enter, pick **Import**. Don't pick "Add dependency". It adds new library versions that don't work with our setup (we found this out the hard way).
 
 ### 4. Run it
 1. Plug in your phone (or pair it over Wi-Fi) and accept the USB debugging prompt on the phone.
@@ -180,6 +185,7 @@ To add a new screen, check the comment at the top of `CareSyncApp()` in `MainAct
 
 ### Common problems
 | Problem | What to do |
+|---|---|
 | `File google-services.json is missing` | You skipped step 2. Put the file in `app/`. |
 | Kotlin version mismatch error | Pull the latest `develop`. Don't change the Kotlin version yourself. |
 | Errors about `compileSdk` or the Gradle plugin version | Usually from clicking "Add dependency". Run `git diff gradle/libs.versions.toml app/build.gradle.kts` and undo whatever got added. |
@@ -188,23 +194,23 @@ To add a new screen, check the comment at the top of `CareSyncApp()` in `MainAct
 
 ## License
 
-> Nelson
+CareSync is licensed under the [MIT License](LICENSE).
 
 ## Contributors
 
-> Nelson
+CareSync was built by Albert, Blake, Jamel, Miguel, and Nelson (Team 01) for Full Sail University's Software Development capstone. The project is maintained by the team.
 
 ## Project Status
 
-CareSync is in Alpha and under active development as a Full Sail University capstone project.
+CareSync is in **Alpha** and under active development as a Full Sail University capstone project.
 
-Working now:
+**Working now:**
 - Sign up and log in as a patient or caregiver
 - Patients can generate a link code for a caregiver
 - Test medication alarms that fire even when the app is closed or the phone is locked
 - Notification and alarm permission handling for Android 13+ and 14+
 
-Coming next:
+**Coming next:**
 - Caregivers entering a link code to connect with a patient
 - Adding medications and schedules
 - Logging doses (taken or skipped)
@@ -212,4 +218,10 @@ Coming next:
 
 ## Known Issues and Roadmap
 
-> Albert
+### Known issues
+- No critical bugs in the current build
+- Seeding sample data now requires signing in to a test account first (or using admin credentials), because the security rules block writes from users who aren't signed in
+
+### Roadmap
+- **Caregiver code entry:** caregivers enter the patient's link code to connect. For now the code is checked in the app and protected by security rules. If we move to Firebase's paid Blaze plan, code checks and failed-attempt lockouts will move to Cloud Functions.
+- **Offline support:** save schedules and dose logs on the phone with Room (SQLite) so alarms and check-ins keep working offline, then sync to Firestore with WorkManager when the connection comes back
