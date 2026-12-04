@@ -8,10 +8,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.lifecycleScope
 import com.caresync.app.data.AuthRepository
 import com.caresync.app.data.UserRepository
 import com.caresync.app.data.UserRole
@@ -19,13 +23,11 @@ import com.caresync.app.ui.auth.LoginScreen
 import com.caresync.app.ui.auth.SignUpScreen
 import com.caresync.app.ui.home.PlaceholderHome
 import com.caresync.app.ui.theme.CareSyncTheme
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /** App entry point. Sets the theme and shows CareSyncApp(), which handles which screen is visible. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        val splashScreen = installSplashScreen()
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
