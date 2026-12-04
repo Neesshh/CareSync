@@ -1,18 +1,30 @@
 package com.caresync.app.ui.auth
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.caresync.app.data.AuthRepository
+import com.caresync.app.ui.theme.CareSyncTheme
 
 /**
  * Login screen: email + password.
@@ -35,26 +47,26 @@ fun LoginScreen(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
     ) {
-        Text("CareSync", fontSize = 36.sp, fontWeight = FontWeight.Bold)
-        Text("Log in to continue", fontSize = 20.sp)
+        Text("CareSync", style= MaterialTheme.typography.headlineLarge)
+        Text("Log in to continue", style=MaterialTheme.typography.bodyMedium)
 
         OutlinedTextField(
             value = email, onValueChange = { email = it },
-            label = { Text("Email") }, singleLine = true,
-            textStyle = TextStyle(fontSize = 20.sp),
+            label = { Text("Email", style=MaterialTheme.typography.labelSmall) }, singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
             value = password, onValueChange = { password = it },
-            label = { Text("Password") }, singleLine = true,
-            textStyle = TextStyle(fontSize = 20.sp),
+            label = { Text("Password", style=MaterialTheme.typography.labelSmall) }, singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth()
         )
 
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 18.sp) }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style=MaterialTheme.typography.labelSmall) }
 
         Button(
             onClick = {
@@ -73,11 +85,21 @@ fun LoginScreen(
             enabled = !loading,
             modifier = Modifier.fillMaxWidth().height(56.dp)
         ) {
-            Text(if (loading) "Logging in..." else "Log In", fontSize = 20.sp)
+            Text(if (loading) "Logging in..." else "Log In", style= MaterialTheme.typography.bodyMedium)
         }
 
         TextButton(onClick = onGoToSignUp, modifier = Modifier.fillMaxWidth()) {
-            Text("New here? Create an account", fontSize = 18.sp)
+            Text("New here? Create an account", style=MaterialTheme.typography.bodyMedium)
         }
+    }
+}
+
+
+@Preview(showBackground = true, name="New")
+@Composable
+fun LoginScreenPreview()
+{
+    CareSyncTheme() {
+        LoginScreen(onLoggedIn = {}, onGoToSignUp = {})
     }
 }
