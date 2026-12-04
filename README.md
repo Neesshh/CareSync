@@ -8,9 +8,13 @@ Android medication reminder app for seniors with a caregiver portal (Kotlin, Jet
 
 
 
-
-
-
+## Contributors
+- CareSync was built by Albert, Blake, Jamal, Miguel, and Nelson for Full Sail University’s Software Development capstone.
+  
+## Features
+- **User profiles** — CareSync’s data model distinguishes patients from caregivers.
+- **Medications and schedules** — Separate models describe a medication and when its doses are scheduled.
+- **Dose logs** — CareSync’s data model represents individual dose records.
 
 ## Development Setup
 
@@ -113,8 +117,12 @@ To add a new screen, check the comment at the top of `CareSyncApp()` in `MainAct
 
 ### Common problems
 | Problem | What to do |
+|---|---|
 | `File google-services.json is missing` | You skipped step 2. Put the file in `app/`. |
 | Kotlin version mismatch error | Pull the latest `develop`. Don't change the Kotlin version yourself. |
 | Errors about `compileSdk` or the Gradle plugin version | Usually from clicking "Add dependency". Run `git diff gradle/libs.versions.toml app/build.gradle.kts` and undo whatever got added. |
 | `PERMISSION_DENIED` from Firestore | The security rules blocked it. Make sure you're signed in and only reading your own data. If it still fails, ask in Discord. |
 | Test alarm or notifications don't show up | Turn on Notifications and Alarms & reminders for CareSync in your phone's settings. |
+
+## Licensing
+- CareSync is licensed under the [MIT License](LICENSE).
