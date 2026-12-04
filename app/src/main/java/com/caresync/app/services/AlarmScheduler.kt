@@ -17,6 +17,9 @@ class AlarmScheduler(private val context: Context) {
     private val alarmManager: AlarmManager =
         context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
+    // adding storage
+    private val storage = AlarmStorage(context)
+
     /**
      * Checks whether the app is currently allowed to schedule exact alarms.
      * On Android 12+ (API 31+), users can revoke this in system settings.
@@ -37,7 +40,10 @@ class AlarmScheduler(private val context: Context) {
      */
     fun schedule(item: AlarmItem): Boolean {
         if (!canScheduleExactAlarms()) {
-            Log.w(TAG, "Exact alarm permission not granted; cannot schedule ${item.medicationName}.")
+            Log.w(
+                TAG,
+                "Exact alarm permission not granted; cannot schedule ${item.medicationName}."
+            )
             return false
         }
 
@@ -74,7 +80,11 @@ class AlarmScheduler(private val context: Context) {
 
         return try {
             alarmManager.setAlarmClock(alarmClockInfo, alarmPendingIntent)
-            Log.d(TAG, "Scheduled alarm clock for ${item.medicationName} at ${item.triggerTimeMillis}")
+            Log.d(
+                TAG,
+                "Scheduled alarm clock for ${item.medicationName} at ${item.triggerTimeMillis}"
+            )
+            storage.save(item)
             true
         } catch (e: SecurityException) {
             Log.e(TAG, "SecurityException scheduling exact alarm for ${item.medicationName}", e)
@@ -103,6 +113,8 @@ class AlarmScheduler(private val context: Context) {
             existingPendingIntent.cancel()
             Log.d(TAG, "Canceled alarm for scheduleId=$scheduleId")
         }
+        // Remove storage regardless of whether a PendingIntent still exists
+        storage.remove(scheduleId)
     }
 
     companion object {

@@ -69,6 +69,31 @@ fun PlaceholderHome(
         }
         // end of test button
 
+        // Sprint 2 reboot test trigger (CARE-68): 2 minutes out so it survives a full device restart
+        Button(
+            onClick = {
+                val scheduler = AlarmScheduler(context)
+                val scheduled = scheduler.schedule(
+                    AlarmItem(
+                        scheduleId = "test_reboot_aspirin",
+                        medicationName = "Low Dose Aspirin",
+                        dosageText = "81 mg · Reboot persistence test dose",
+                        triggerTimeMillis = System.currentTimeMillis() + 120_000L
+                    )
+                )
+                val msg = if (scheduled) {
+                    "Reboot test alarm set for 2 minutes!"
+                } else {
+                    "Exact alarm permission missing in App Settings"
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier.fillMaxWidth().height(56.dp)
+        ) {
+            Text("Test 2m Reboot Alarm", fontSize = 20.sp)
+        }
+        // end of reboot test button
+
         Button(onClick = onSignOut, modifier = Modifier.fillMaxWidth().height(56.dp)) {
             Text("Sign Out", fontSize = 20.sp)
         }
