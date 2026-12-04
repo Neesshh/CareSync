@@ -520,7 +520,7 @@ fun GeneratedAppTheme(
 @Composable
 fun CareSyncTheme(
     //TODO: replace with isSystemInDarkTheme() when ready for dark mode
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false,
     // Dynamic color is available on Android 12+
     dynamicColor: Boolean = false, //overriding this cause otherwise my colors dont work
     content: @Composable () -> Unit
@@ -531,7 +531,7 @@ fun CareSyncTheme(
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
 
-        darkTheme -> DarkColorScheme
+        darkTheme -> generatedDarkScheme
         else -> LightColorScheme
     }
 
