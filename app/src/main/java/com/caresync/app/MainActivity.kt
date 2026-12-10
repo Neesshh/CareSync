@@ -1,5 +1,6 @@
 package com.caresync.app
 
+import com.caresync.app.ui.caregiver.EnterCodeScreen
 import com.caresync.app.ui.home.NotificationPermissionPrompt
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -102,11 +103,16 @@ fun CareSyncApp() {
                     screen = "login"
                 },
                 // CARE-31: only patients get the "Link a Caregiver" button
-                onLinkCaregiver = if (role == UserRole.PATIENT) { { screen = "linkCode" } } else null
+                onLinkCaregiver = if (role == UserRole.PATIENT) { { screen = "linkCode" } } else null,
+                // CARE-32: only caregivers get the "Enter Link Code" button
+                onEnterCode = if (role == UserRole.CAREGIVER) { { screen = "enterCode" } } else null
             )
         }
 
         // CARE-31: patient shares a one-time code with their caregiver
         "linkCode" -> LinkCaregiverScreen(onBack = { screen = "home" })
+
+        // CARE-32: caregiver types the patient's code to link
+        "enterCode" -> EnterCodeScreen(onBack = { screen = "home" })
     }
 }
