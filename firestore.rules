@@ -125,9 +125,15 @@ service cloud.firestore {
 
           allow update: if signedIn() && (
               // 1. RECONNECT: caregiver re-opens a revoked link with a fresh code → pending again
-              (resource.data.status == 'revoked' && isSelf(resource.data.caregiverId)
+              (resource.data.status == 'revoked'
+                && resource.data.revokedAt is timestamp
+                && resource.data.revokedBy is string          
+                && isSelf(resource.data.caregiverId)
                 && request.resource.data.status == 'pending'
                 && request.resource.data.requestedAt is timestamp
+                && request.resource.data.get('approvedAt', null) == null   // no leftovers from the old link
+                && request.resource.data.get('revokedAt', null) == null
+                && request.resource.data.get('revokedBy', null) == null
                 && caregiverIdentityMatches()
                 && inviteValidFor(resource.data.patientId, request.resource.data.inviteId)
                 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'inviteId',
