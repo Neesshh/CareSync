@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.caresync.app.data.model.Name
 import com.caresync.app.services.AlarmItem
 import com.caresync.app.services.AlarmScheduler
 
@@ -21,6 +22,7 @@ import com.caresync.app.services.AlarmScheduler
  */
 @Composable
 fun PlaceholderHome(
+    name: Name = Name(),
     title: String,
     onSignOut: () -> Unit,
     onLinkCaregiver: (() -> Unit)? = null
@@ -34,7 +36,7 @@ fun PlaceholderHome(
     ) {
         Text(title, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Text("(Placeholder: real screen coming soon)", fontSize = 18.sp)
-
+        Text("Hello ${name.first} ${name.last}")
         // Sprint 2 permission guard (CARE-62)
         AlarmPermissionsBanner()
         // Patients only (CARE-31): opens the link code screen. Caregivers don't get this button.

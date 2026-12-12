@@ -20,6 +20,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.caresync.app.data.AuthRepository
 import com.caresync.app.data.UserRepository
 import com.caresync.app.data.UserRole
+import com.caresync.app.data.model.Name
 import com.caresync.app.ui.auth.LoginScreen
 import com.caresync.app.ui.auth.SignUpScreen
 import com.caresync.app.ui.home.PlaceholderHome
@@ -62,6 +63,7 @@ fun CareSyncApp() {
     var screen by remember { mutableStateOf(if (AuthRepository.isSignedIn()) "home" else "login") }
     var role by remember { mutableStateOf<UserRole?>(null) }          // null = don't know yet
     var roleChecked by remember { mutableStateOf(false) }             // true once we've asked Firestore
+    var name by remember { mutableStateOf<Name?>(null) }
 
     when (screen) {
         "login" -> LoginScreen(
@@ -79,6 +81,9 @@ fun CareSyncApp() {
             // or reopened the app), read it from Firestore. roleChecked lets us show "Loading..."
             // instead of the wrong screen while we wait.
             LaunchedEffect(Unit) {
+                // should we call the instance on launch? e.g. FirebaseFirestore.getInstance() here?
+
+
                 if (role == null) {
                     UserRepository.getRole { savedRole ->
                         role = savedRole
@@ -87,8 +92,13 @@ fun CareSyncApp() {
                 } else {
                     roleChecked = true
                 }
+                UserRepository.getName{ savedName ->
+                    name = savedName
+                }
+                println("${name?.first.toString()} ${name?.last.toString()}")
             }
             PlaceholderHome(
+                name =  name ?: Name(),
                 title = when {
                     role == UserRole.PATIENT -> "Patient Home"
                     role == UserRole.CAREGIVER -> "Caregiver Dashboard"
