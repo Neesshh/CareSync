@@ -22,6 +22,8 @@ import com.caresync.app.data.UserRepository
 import com.caresync.app.data.UserRole
 import com.caresync.app.ui.auth.LoginScreen
 import com.caresync.app.ui.auth.SignUpScreen
+import com.caresync.app.ui.caregiver.PatientSelectScreen
+import com.caresync.app.ui.caregiver.PatientSelectScreenPreview
 import com.caresync.app.ui.home.PlaceholderHome
 import com.caresync.app.ui.patient.LinkCaregiverScreen
 import com.caresync.app.ui.theme.CareSyncTheme
@@ -74,6 +76,11 @@ fun CareSyncApp() {
             onGoToLogin = { screen = "login" }
         )
 
+        "caregiver_home" -> {
+            //TODO: determine how we are going to get the list of patients
+            PatientSelectScreenPreview()
+        }
+
         "home" -> {
             // Runs once when Home appears. If we don't know the role yet (user just logged in,
             // or reopened the app), read it from Firestore. roleChecked lets us show "Loading..."
@@ -88,6 +95,10 @@ fun CareSyncApp() {
                     roleChecked = true
                 }
             }
+
+            //TODO: determine if this is the intended way to navigate
+            if(role == UserRole.CAREGIVER) screen = "caregiver_home"
+
             PlaceholderHome(
                 title = when {
                     role == UserRole.PATIENT -> "Patient Home"

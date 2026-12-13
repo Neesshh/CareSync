@@ -1,19 +1,19 @@
 package com.caresync.app.data.model
 
 
-class UserTrie () {
+class UserTrie {
     private val head = TrieNode(null)
 
     fun insert(user: UserProfile) {
         val key = (user.displayName.first + " " + user.displayName.last).uppercase().trim()
-        var curr = this.head;
+        var curr = this.head
         for(i in key.indices) {
             var index = key[i].code - 'A'.code //converting char to index
             if(index !in 0..25) index = 26 //any non alpha values will be treated the same
             if(curr.children[index] == null) {
                 curr.children[index] = TrieNode(curr)
             }
-            curr = curr.children[index]!!;
+            curr = curr.children[index]!!
         }
         //make sure the new profile is not a duplicate of an existing one by checking userId
         // O(n) should be fine cause who is gonna have more than 2-3 contacts with the same name
@@ -65,6 +65,6 @@ class TrieNode(parent: TrieNode?) {
                 results.addAll(this.children[index]!!.find(key.drop(n=1)))
             }
         }
-        return results;
+        return results
     }
 }
