@@ -12,10 +12,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.ResolverStyle
 import java.util.Locale
+import com.caresync.app.data.local.MedicationEntity
+import com.caresync.app.data.local.ScheduleEntity
 
 /**
- * Pure Kotlin mapper and next-dose calculator that converts Firestore [Medication]
- * and [Schedule] models into a local [AlarmItem].
+ * Pure Kotlin mapper and next-dose calculator that converts Firestore models or Room entities
+ * into a local [AlarmItem].
  *
  * Kept free of Android framework/Log calls so JVM unit tests run fast and deterministically
  * across local machines and CI runners.
@@ -31,7 +33,7 @@ object ScheduleAlarmMapper {
     )
 
     /**
-     * Maps an active [medication] and [schedule] pair to the next upcoming [AlarmItem].
+     * Maps an active Firestore [medication] and [schedule] pair to the next upcoming [AlarmItem].
      *
      * Returns null if the medication is discontinued/inactive, the schedule has expired,
      * required identifiers are blank, or no valid dose times exist.
@@ -58,7 +60,7 @@ object ScheduleAlarmMapper {
             return null
         }
 
-        if (!isMedicationActive(medication)) {
+        if (!isMedicationActive(medication.status, medication.discontinuedAt != null)) {
             return null
         }
 
@@ -80,11 +82,53 @@ object ScheduleAlarmMapper {
     }
 
     /**
-     * Calculates the next future trigger timestamp in epoch milliseconds for the given dose times.
-     *
-     * Note for future me: Reuse this directly in AlarmReceiver / AlarmSyncManager (Ticket 2)
-     * to compute the next recurring dose offline right after an alarm fires.
+     * Room entity overload so [AlarmReceiver] can reschedule recurring doses directly from the
+     * local SQLite cache offline without converting back to Firestore models.
      */
+    fun mapToNextAlarm(
+        medication: MedicationEntity,
+        schedule: ScheduleEntity,
+        nowMillis: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): AlarmItem? {
+        val cleanScheduleId = schedule.scheduleId.trim()
+        val cleanMedName = medication.name.trim()
+
+        if (cleanScheduleId.isEmpty() || cleanMedName.isEmpty()) {
+            return null
+        }
+
+        if (
+            medication.medicationId.isNotBlank() &&
+            schedule.medicationId.isNotBlank() &&
+            medication.medicationId != schedule.medicationId
+        ) {
+            return null
+        }
+
+        if (!isMedicationActive(medication.status, medication.discontinuedAtMillis != null)) {
+            return null
+        }
+
+        val nextTriggerMillis = calculateNextTriggerMillisInternal(
+            times = schedule.times,
+            daysOfWeek = schedule.daysOfWeek,
+            effectiveStart = schedule.effectiveFromMillis?.toZonedDateTime(zoneId),
+            effectiveEnd = schedule.effectiveUntilMillis?.toZonedDateTime(zoneId),
+            nowMillis = nowMillis,
+            zoneId = zoneId
+        ) ?: return null
+
+        return AlarmItem(
+            scheduleId = cleanScheduleId,
+            medicationName = cleanMedName,
+            dosageText = formatDosageText(medication, schedule),
+            triggerTimeMillis = nextTriggerMillis
+        )
+    }
+
+    // Calculates the next future trigger timestamp in epoch milliseconds for the given dose times.
+
     fun calculateNextTriggerMillis(
         times: List<String>,
         daysOfWeek: List<String> = emptyList(),
@@ -92,6 +136,44 @@ object ScheduleAlarmMapper {
         effectiveUntil: Timestamp? = null,
         nowMillis: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
+    ): Long? {
+        return calculateNextTriggerMillisInternal(
+            times = times,
+            daysOfWeek = daysOfWeek,
+            effectiveStart = effectiveFrom?.toZonedDateTime(zoneId),
+            effectiveEnd = effectiveUntil?.toZonedDateTime(zoneId),
+            nowMillis = nowMillis,
+            zoneId = zoneId
+        )
+    }
+
+    fun formatDosageText(medication: Medication, schedule: Schedule): String {
+        return formatDosageTextInternal(
+            strength = medication.strength,
+            instructions = medication.instructions,
+            quantityUnit = medication.quantityUnit,
+            doseAmount = schedule.doseAmount,
+            doseUnit = schedule.doseUnit
+        )
+    }
+
+    fun formatDosageText(medication: MedicationEntity, schedule: ScheduleEntity): String {
+        return formatDosageTextInternal(
+            strength = medication.strength,
+            instructions = medication.instructions,
+            quantityUnit = medication.quantityUnit,
+            doseAmount = schedule.doseAmount,
+            doseUnit = schedule.doseUnit
+        )
+    }
+
+    private fun calculateNextTriggerMillisInternal(
+        times: List<String>,
+        daysOfWeek: List<String>,
+        effectiveStart: ZonedDateTime?,
+        effectiveEnd: ZonedDateTime?,
+        nowMillis: Long,
+        zoneId: ZoneId
     ): Long? {
         val validTimes = times
             .mapNotNull(::parseDoseTime)
@@ -110,8 +192,6 @@ object ScheduleAlarmMapper {
         }
 
         val now = Instant.ofEpochMilli(nowMillis).atZone(zoneId)
-        val effectiveStart = effectiveFrom?.toZonedDateTime(zoneId)
-        val effectiveEnd = effectiveUntil?.toZonedDateTime(zoneId)
 
         if (effectiveEnd != null && !effectiveEnd.isAfter(now)) {
             return null
@@ -158,35 +238,44 @@ object ScheduleAlarmMapper {
      * Prefers medication strength + instructions (example: "81 mg · Take one tablet by mouth"),
      * falling back to schedule doseAmount + doseUnit when instructions are blank.
      */
-    fun formatDosageText(medication: Medication, schedule: Schedule): String {
-        val strength = medication.strength.trim()
-        val instructions = medication.instructions.trim()
+    private fun formatDosageTextInternal(
+        strength: String,
+        instructions: String,
+        quantityUnit: String,
+        doseAmount: Double,
+        doseUnit: String
+    ): String {
+        val cleanStrength = strength.trim()
+        val cleanInstructions = instructions.trim()
 
-        val detail = if (instructions.isNotEmpty()) {
-            instructions
+        val detail = if (cleanInstructions.isNotEmpty()) {
+            cleanInstructions
         } else {
-            buildFallbackDoseInstruction(medication, schedule)
+            buildFallbackDoseInstruction(quantityUnit, doseAmount, doseUnit)
         }
 
         return when {
-            strength.isNotEmpty() && detail.isNotEmpty() -> "$strength · $detail"
+            cleanStrength.isNotEmpty() && detail.isNotEmpty() -> "$cleanStrength · $detail"
             detail.isNotEmpty() -> detail
-            strength.isNotEmpty() -> strength
+            cleanStrength.isNotEmpty() -> cleanStrength
             else -> DEFAULT_DOSAGE_TEXT
         }
     }
 
-    private fun isMedicationActive(medication: Medication): Boolean {
-        return medication.status.trim().equals(ACTIVE_STATUS, ignoreCase = true) &&
-                medication.discontinuedAt == null
+    private fun isMedicationActive(status: String, hasDiscontinuedTimestamp: Boolean): Boolean {
+        return status.trim().equals(ACTIVE_STATUS, ignoreCase = true) && !hasDiscontinuedTimestamp
     }
 
-    private fun buildFallbackDoseInstruction(medication: Medication, schedule: Schedule): String {
-        val unit = schedule.doseUnit.trim().ifEmpty { medication.quantityUnit.trim() }
-        if (schedule.doseAmount <= 0.0) {
+    private fun buildFallbackDoseInstruction(
+        quantityUnit: String,
+        doseAmount: Double,
+        doseUnit: String
+    ): String {
+        val unit = doseUnit.trim().ifEmpty { quantityUnit.trim() }
+        if (doseAmount <= 0.0) {
             return ""
         }
-        val formattedAmount = formatDoseAmount(schedule.doseAmount)
+        val formattedAmount = formatDoseAmount(doseAmount)
         return if (unit.isNotEmpty()) {
             "Take $formattedAmount $unit"
         } else {
@@ -231,5 +320,9 @@ object ScheduleAlarmMapper {
 
     private fun Timestamp.toZonedDateTime(zoneId: ZoneId): ZonedDateTime {
         return Instant.ofEpochSecond(seconds, nanoseconds.toLong()).atZone(zoneId)
+    }
+
+    private fun Long.toZonedDateTime(zoneId: ZoneId): ZonedDateTime {
+        return Instant.ofEpochMilli(this).atZone(zoneId)
     }
 }
