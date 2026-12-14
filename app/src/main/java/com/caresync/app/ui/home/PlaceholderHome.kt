@@ -39,7 +39,7 @@ fun PlaceholderHome(
     title: String,
     onSignOut: () -> Unit,
     onLinkCaregiver: (() -> Unit)? = null,
-    onEnterCode: (() -> Unit)? = null // ← ADD (caregivers only, CARE-32)
+    onEnterCode: (() -> Unit)? = null // (caregivers only, CARE-32)
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
