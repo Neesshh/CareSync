@@ -95,7 +95,8 @@ fun CareSyncApp() {
                 UserRepository.getName{ savedName ->
                     name = savedName
                 }
-                println("${name?.first.toString()} ${name?.last.toString()}")
+                // Test to check valid uid and information via log
+                //println("${name?.first.toString()} ${name?.last.toString()}")
             }
             PlaceholderHome(
                 name =  name ?: Name(),

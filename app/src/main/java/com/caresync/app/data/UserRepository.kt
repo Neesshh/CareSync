@@ -1,12 +1,10 @@
 package com.caresync.app.data
 
-import android.util.Log
 import com.caresync.app.data.model.Name
 import com.caresync.app.data.model.User
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.toObject
 import java.util.TimeZone
 
 /**
@@ -59,6 +57,9 @@ object UserRepository {
             .addOnFailureListener { onResult(null) }
     }
 
+    /**
+     * Retrieves user's name. returns null if UID is not able to retrieve a user from Firestore
+     */
     fun getName(onResult: (Name?) -> Unit){
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return onResult(null)
 

@@ -36,7 +36,7 @@ fun PlaceholderHome(
     ) {
         Text(title, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Text("(Placeholder: real screen coming soon)", fontSize = 18.sp)
-        Text("Hello ${name.first} ${name.last}")
+        Text("Hello ${name.first} ${name.last}") // example being used
         // Sprint 2 permission guard (CARE-62)
         AlarmPermissionsBanner()
         // Patients only (CARE-31): opens the link code screen. Caregivers don't get this button.
