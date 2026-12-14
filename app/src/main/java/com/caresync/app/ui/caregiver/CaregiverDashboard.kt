@@ -3,12 +3,15 @@ package com.caresync.app.ui.caregiver
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -24,16 +27,27 @@ fun CaregiverDashboard(
 ) {
     Scaffold(
         topBar = {
-            Text("CAREGIVER DASHBOARD WIP", style = MaterialTheme.typography.headlineMedium)
+            Row {
+                Button(
+                    onClick = {onBack()}
+                ) {
+                    Text("BACK")
+                }
+                Text("CAREGIVER DASHBOARD WIP", style = MaterialTheme.typography.headlineMedium)
+            }
         },
         bottomBar = {},
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(innerPadding)
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter
+
         ){
-            Column{
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ){
                 Image(painter = painterResource(patient.profileImage), contentDescription = "")
                 Text(patient.displayName.first)
                 Text(patient.displayName.last)
@@ -43,7 +57,7 @@ fun CaregiverDashboard(
 }
 
 
-@Preview(showSystemUi = true)
+@Preview
 @Composable
 fun CaregiverDashboardPreview()
 {
