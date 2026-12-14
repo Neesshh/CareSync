@@ -1,6 +1,5 @@
 package com.caresync.app
 
-import com.caresync.app.ui.home.NotificationPermissionPrompt
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,10 +19,14 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.caresync.app.data.AuthRepository
 import com.caresync.app.data.UserRepository
 import com.caresync.app.data.UserRole
+import com.caresync.app.data.model.Name
+import com.caresync.app.data.model.User
+import com.caresync.app.data.model.UserProfile
 import com.caresync.app.ui.auth.LoginScreen
 import com.caresync.app.ui.auth.SignUpScreen
+import com.caresync.app.ui.caregiver.CaregiverDashboard
 import com.caresync.app.ui.caregiver.PatientSelectScreen
-import com.caresync.app.ui.caregiver.PatientSelectScreenPreview
+import com.caresync.app.ui.home.NotificationPermissionPrompt
 import com.caresync.app.ui.home.PlaceholderHome
 import com.caresync.app.ui.patient.LinkCaregiverScreen
 import com.caresync.app.ui.theme.CareSyncTheme
@@ -79,6 +82,45 @@ fun CareSyncApp() {
         "caregiver_home" -> {
             //TODO: determine how we are going to get the list of patients
             PatientSelectScreenPreview()
+            //region Temp Code for creating testing profiles
+            //randomly generated list of names for testing
+            val rawNames = listOf(
+                "Dianne Rowe",
+                "Clarissa Vincent",
+                "Valentin Matthews",
+                "Ed Mata",
+                "Elliott Oliver",
+                "Elliot Russell",
+                "Jayleen Sosa",
+                "Rudolph Hawkins",
+                "Kathy Bates",
+                "Emmalyn Landry"
+            )
+
+            // turn the names into UserProfiles that can be displayed
+            val testProfiles = mutableListOf<UserProfile>()
+            for(i in rawNames.indices) {
+                val splitName = rawNames[i].split(" ")
+                testProfiles.add(UserProfile(
+                    user = User(
+                        userId = i.toString(),
+                        name = Name(first = splitName[0], last = splitName[1])
+                    )
+                ))
+            }
+            //endregion
+            val profiles = testProfiles
+            PatientSelectScreen(
+                profiles=profiles,
+                onSignOut = {
+                    AuthRepository.signOut()
+                    role = null
+                    roleChecked = false
+                    screen = "login"
+                },
+                onSelectProfile = {
+                }
+            )
         }
 
         "home" -> {
@@ -97,7 +139,10 @@ fun CareSyncApp() {
             }
 
             //TODO: determine if this is the intended way to navigate
-            if(role == UserRole.CAREGIVER) screen = "caregiver_home"
+            if(role == UserRole.CAREGIVER) {
+                screen = "caregiver_home"
+                return
+            }
 
             PlaceholderHome(
                 title = when {
