@@ -1,5 +1,7 @@
 package com.caresync.app.data
 
+import com.caresync.app.data.model.Name
+import com.caresync.app.data.model.User
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -55,6 +57,22 @@ object UserRepository {
             .addOnFailureListener { onResult(null) }
     }
 
+    /**
+     * Retrieves user's name. returns null if UID is not able to retrieve a user from Firestore
+     */
+    fun getName(onResult: (Name?) -> Unit){
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return onResult(null)
+
+        db.collection("users").document(uid).get()
+            .addOnSuccessListener { doc ->
+                // document should not be null cause we require a valid name
+                val user = doc.toObject(User::class.java)
+                onResult(user?.name)
+            }
+            .addOnFailureListener {
+                onResult(null)
+            }
+    }
     /**
      * Splits a full name into the ERD's first / middle / last format.
      * "Margaret Ann Smith" → { first: "Margaret", middle: "Ann", last: "Smith" }
