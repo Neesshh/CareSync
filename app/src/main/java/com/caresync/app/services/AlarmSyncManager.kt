@@ -10,6 +10,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import com.caresync.app.data.local.CareSyncDatabase
 
 /**
  * Summary of an [AlarmSyncManager.syncForCurrentUser] run for logging and verification.
@@ -32,7 +33,9 @@ class AlarmSyncManager(
     private val alarmScheduler: AlarmScheduler = AlarmScheduler(context.applicationContext),
     private val alarmStorage: AlarmStorage = AlarmStorage(context.applicationContext),
     private val offlineSyncRepository: OfflineSyncRepository =
-        OfflineSyncRepository.getInstance(context.applicationContext)
+        OfflineSyncRepository.getInstance(context.applicationContext),
+    private val database: CareSyncDatabase =
+        CareSyncDatabase.getInstance(context.applicationContext)
 ) {
     /**
      * Fetches the current patient's medications and schedules from Firestore, updates Room, registers all upcoming active
@@ -94,15 +97,43 @@ class AlarmSyncManager(
             offlineSyncRepository.cacheRemoteMedications(medications)
             offlineSyncRepository.cacheRemoteSchedules(schedules)
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to update Room cache during alarm sync; continuing with scheduling.", e)
+            Log.w(
+                TAG,
+                "Failed to update Room cache during alarm sync; continuing with scheduling.",
+                e
+            )
         }
 
-        val medicationsById = medications.associateBy { it.medicationId }
+        // Overlay local PENDING_SYNC Room rows so offline-created/edited schedules aren't canceled.
+        val pendingMedications = try {
+            database.medicationDao().getPendingSync()
+                .filter { it.patientId == patientId }
+                .map { it.toDomain() }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read pending local medications; using remote list.", e)
+            emptyList()
+        }
+
+        val pendingSchedules = try {
+            database.scheduleDao().getPendingSync()
+                .filter { it.patientId == patientId }
+                .map { it.toDomain() }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read pending local schedules; using remote list.", e)
+            emptyList()
+        }
+
+        val medicationsById = medications.associateBy { it.medicationId }.toMutableMap()
+        pendingMedications.forEach { medicationsById[it.medicationId] = it }
+
+        val schedulesById = schedules.associateBy { it.scheduleId }.toMutableMap()
+        pendingSchedules.forEach { schedulesById[it.scheduleId] = it }
+
         val nowMillis = System.currentTimeMillis()
         val activeScheduleIds = mutableSetOf<String>()
         var scheduledCount = 0
 
-        for (schedule in schedules) {
+        for (schedule in schedulesById.values) {
             val medication = medicationsById[schedule.medicationId]
             if (medication == null) {
                 Log.w(
