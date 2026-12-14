@@ -81,9 +81,6 @@ fun CareSyncApp() {
             // or reopened the app), read it from Firestore. roleChecked lets us show "Loading..."
             // instead of the wrong screen while we wait.
             LaunchedEffect(Unit) {
-                // should we call the instance on launch? e.g. FirebaseFirestore.getInstance() here?
-
-
                 if (role == null) {
                     UserRepository.getRole { savedRole ->
                         role = savedRole
@@ -95,8 +92,6 @@ fun CareSyncApp() {
                 UserRepository.getName{ savedName ->
                     name = savedName
                 }
-                // Test to check valid uid and information via log
-                //println("${name?.first.toString()} ${name?.last.toString()}")
             }
             PlaceholderHome(
                 name =  name ?: Name(),
@@ -108,6 +103,7 @@ fun CareSyncApp() {
                 },
                 onSignOut = {
                     AuthRepository.signOut()
+                    name = null
                     role = null
                     roleChecked = false
                     screen = "login"
