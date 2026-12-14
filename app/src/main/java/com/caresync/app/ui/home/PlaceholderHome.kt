@@ -10,8 +10,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.caresync.app.data.model.Name
 import com.caresync.app.services.AlarmItem
 import com.caresync.app.services.AlarmScheduler
+import com.caresync.app.services.AlarmSyncManager
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import com.caresync.app.data.local.CareSyncDatabase
+import com.caresync.app.data.local.MedicationEntity
+import com.caresync.app.data.local.ScheduleEntity
+import com.caresync.app.data.local.SyncStatus
 
 /**
  * TEMPORARY: stands in for the real Patient Home / Caregiver Dashboard.
@@ -21,21 +35,36 @@ import com.caresync.app.services.AlarmScheduler
  */
 @Composable
 fun PlaceholderHome(
+    name: Name = Name(),
     title: String,
     onSignOut: () -> Unit,
     onLinkCaregiver: (() -> Unit)? = null,
     onEnterCode: (() -> Unit)? = null // ← ADD (caregivers only, CARE-32)
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val isPatient = onLinkCaregiver != null
+
+    // Sprint 3 (CARE-82): automatically sync Firestore schedules to AlarmManager when a patient signs in.
+    LaunchedEffect(isPatient) {
+        if (isPatient) {
+            AlarmSyncManager(context).syncForCurrentUser()
+        }
+    }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(title, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Text("(Placeholder: real screen coming soon)", fontSize = 18.sp)
-
+        if (name.first == ""){
+            Text("Hello")
+        }
+        else {
+            Text("Hello ${name.first} ${name.last}") // example being used
+        }
         // Sprint 2 permission guard (CARE-62)
         AlarmPermissionsBanner()
         // Patients only (CARE-31): opens the link code screen. Caregivers don't get this button.
@@ -49,6 +78,91 @@ fun PlaceholderHome(
             Button(onClick = it, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 Text("Enter Link Code", fontSize = 20.sp)
             }
+        }
+
+        // Sprint 3 (CARE-82): manual Firestore sync trigger for testing active sync, stale cancellation, and permission checks.
+        if (isPatient) {
+            Button(
+                onClick = {
+                    coroutineScope.launch {
+                        val result = AlarmSyncManager(context).syncForCurrentUser()
+                        val msg = if (result.skippedReason != null) {
+                            "Sync skipped: ${result.skippedReason}"
+                        } else {
+                            "Synced: ${result.scheduledCount} scheduled, ${result.canceledCount} canceled"
+                        }
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(56.dp)
+            ) {
+                Text("Sync Firestore Alarms", fontSize = 20.sp)
+            }
+        }
+
+        // Sprint 3 (CARE-82): seeds a local Room recurring schedule (SYNCED so SyncWorker ignores it) and fires in 10s.
+        Button(
+            onClick = {
+                coroutineScope.launch {
+                    val patientId = FirebaseAuth.getInstance().currentUser?.uid ?: "local_test_patient"
+                    val testMedId = "test_recurring_med_aspirin"
+                    val testScheduleId = "test_recurring_sched_aspirin"
+
+                    withContext(Dispatchers.IO) {
+                        val db = CareSyncDatabase.getInstance(context)
+                        db.medicationDao().upsert(
+                            MedicationEntity(
+                                medicationId = testMedId,
+                                patientId = patientId,
+                                name = "Low Dose Aspirin",
+                                strength = "81 mg",
+                                instructions = "Take one tablet by mouth",
+                                quantityRemaining = 30.0,
+                                quantityUnit = "tablet",
+                                prescriber = "Dr. CareSync",
+                                discardAfterMillis = null,
+                                pillDescription = "Small round tablet",
+                                status = "active",
+                                discontinuedAtMillis = null,
+                                syncStatus = SyncStatus.SYNCED
+                            )
+                        )
+                        db.scheduleDao().upsert(
+                            ScheduleEntity(
+                                scheduleId = testScheduleId,
+                                medicationId = testMedId,
+                                patientId = patientId,
+                                doseAmount = 1.0,
+                                doseUnit = "tablet",
+                                times = listOf("08:00", "20:00"),
+                                daysOfWeek = emptyList(),
+                                effectiveFromMillis = null,
+                                effectiveUntilMillis = null,
+                                syncStatus = SyncStatus.SYNCED
+                            )
+                        )
+                    }
+
+                    val scheduler = AlarmScheduler(context)
+                    val scheduled = scheduler.schedule(
+                        AlarmItem(
+                            scheduleId = testScheduleId,
+                            medicationName = "Low Dose Aspirin",
+                            dosageText = "81 mg · Take one tablet by mouth",
+                            triggerTimeMillis = System.currentTimeMillis() + 10_000L
+                        )
+                    )
+                    val msg = if (scheduled) {
+                        "Recurring test alarm set for 10 seconds!"
+                    } else {
+                        "Exact alarm permission missing in App Settings"
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(56.dp)
+        ) {
+            Text("Test 10s Recurring Alarm", fontSize = 20.sp)
         }
 
         // Sprint 2 test trigger (CARE-56) — remove once real Patient/Caregiver screens replace PlaceholderHome
@@ -101,8 +215,15 @@ fun PlaceholderHome(
         }
         // end of reboot test button
 
-        Button(onClick = onSignOut, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+        Button(onClick = {
+                // Sprint 3 (CARE-82): clear locally scheduled alarms before signing out.
+                AlarmSyncManager(context).cancelAllLocalAlarms()
+                onSignOut()
+            },
+            modifier = Modifier.fillMaxWidth().height(56.dp)
+        ) {
             Text("Sign Out", fontSize = 20.sp)
+
         }
     }
 }
