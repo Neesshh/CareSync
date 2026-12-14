@@ -9,6 +9,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import com.caresync.app.data.local.MedicationEntity
+import com.caresync.app.data.local.ScheduleEntity
 
 class ScheduleAlarmMapperTest {
 
@@ -249,5 +251,98 @@ class ScheduleAlarmMapperTest {
 
         assertNotNull(result)
         assertEquals("10 mg · Take 1 tablet", result!!.dosageText)
+    }
+    @Test
+    fun mapToNextAlarm_roomEntities_mapsActivePairAndRollsOverToNextDose() {
+        val now = epochMillis(2026, 12, 14, 8, 0, 0) // Right as 08:00 fires
+        val expected = epochMillis(2026, 12, 14, 20, 0) // Advances to 20:00
+
+        val medicationEntity = MedicationEntity(
+            medicationId = "med_aspirin",
+            patientId = "patient_01",
+            name = "Low Dose Aspirin",
+            strength = "81 mg",
+            instructions = "Take one tablet by mouth",
+            quantityRemaining = 30.0,
+            quantityUnit = "tablet",
+            prescriber = "Dr. Smith",
+            discardAfterMillis = null,
+            pillDescription = "Small round orange tablet",
+            status = "active",
+            discontinuedAtMillis = null
+        )
+
+        val scheduleEntity = ScheduleEntity(
+            scheduleId = "sched_aspirin_daily",
+            medicationId = "med_aspirin",
+            patientId = "patient_01",
+            doseAmount = 1.0,
+            doseUnit = "tablet",
+            times = listOf("08:00", "20:00"),
+            daysOfWeek = emptyList(),
+            effectiveFromMillis = null,
+            effectiveUntilMillis = null
+        )
+
+        val result = ScheduleAlarmMapper.mapToNextAlarm(
+            medication = medicationEntity,
+            schedule = scheduleEntity,
+            nowMillis = now,
+            zoneId = testZone
+        )
+
+        assertNotNull(result)
+        assertEquals("sched_aspirin_daily", result!!.scheduleId)
+        assertEquals("Low Dose Aspirin", result.medicationName)
+        assertEquals("81 mg · Take one tablet by mouth", result.dosageText)
+        assertEquals(expected, result.triggerTimeMillis)
+    }
+
+    @Test
+    fun mapToNextAlarm_roomEntitiesDiscontinuedOrExpired_returnsNull() {
+        val now = epochMillis(2026, 12, 14, 9, 0)
+
+        val discontinuedMed = MedicationEntity(
+            medicationId = "med_aspirin",
+            patientId = "patient_01",
+            name = "Low Dose Aspirin",
+            strength = "81 mg",
+            instructions = "",
+            quantityRemaining = 30.0,
+            quantityUnit = "tablet",
+            prescriber = "",
+            discardAfterMillis = null,
+            pillDescription = "",
+            status = "discontinued",
+            discontinuedAtMillis = epochMillis(2026, 12, 13, 12, 0)
+        )
+
+        val activeSchedule = ScheduleEntity(
+            scheduleId = "sched_aspirin_daily",
+            medicationId = "med_aspirin",
+            patientId = "patient_01",
+            doseAmount = 1.0,
+            doseUnit = "tablet",
+            times = listOf("08:00", "20:00"),
+            daysOfWeek = emptyList(),
+            effectiveFromMillis = null,
+            effectiveUntilMillis = null
+        )
+
+        val expiredSchedule = activeSchedule.copy(
+            effectiveUntilMillis = epochMillis(2026, 12, 14, 8, 30)
+        )
+
+        val activeMed = discontinuedMed.copy(
+            status = "active",
+            discontinuedAtMillis = null
+        )
+
+        assertNull(
+            ScheduleAlarmMapper.mapToNextAlarm(discontinuedMed, activeSchedule, now, testZone)
+        )
+        assertNull(
+            ScheduleAlarmMapper.mapToNextAlarm(activeMed, expiredSchedule, now, testZone)
+        )
     }
 }
