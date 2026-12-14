@@ -67,6 +67,9 @@ fun CareSyncApp() {
     var screen by remember { mutableStateOf(if (AuthRepository.isSignedIn()) "home" else "login") }
     var role by remember { mutableStateOf<UserRole?>(null) }          // null = don't know yet
     var roleChecked by remember { mutableStateOf(false) }             // true once we've asked Firestore
+    //TODO: figure out if this is the best place to store the selected user
+    var selectedUser: UserProfile? by remember {mutableStateOf(null)}
+
 
     when (screen) {
         "login" -> LoginScreen(
@@ -81,7 +84,6 @@ fun CareSyncApp() {
 
         "caregiver_home" -> {
             //TODO: determine how we are going to get the list of patients
-            PatientSelectScreenPreview()
             //region Temp Code for creating testing profiles
             //randomly generated list of names for testing
             val rawNames = listOf(
@@ -119,8 +121,29 @@ fun CareSyncApp() {
                     screen = "login"
                 },
                 onSelectProfile = {
+                    profile -> selectedUser = profile
+                    screen = "caregiver_dashboard"
                 }
             )
+        }
+
+        "caregiver_dashboard" -> {
+            //make sure we can't open the dashboard with no user
+            if(selectedUser == null)
+            {
+                screen = "caregiver_home"
+                return
+            }
+            else {
+                CaregiverDashboard(
+                    patient = selectedUser!!,
+                    onBack = {
+                        selectedUser = null
+                        screen = "caregiver_home"
+                    }
+                )
+            }
+
         }
 
         "home" -> {
