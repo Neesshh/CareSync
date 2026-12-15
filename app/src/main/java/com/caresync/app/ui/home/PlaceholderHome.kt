@@ -38,7 +38,8 @@ fun PlaceholderHome(
     name: Name = Name(),
     title: String,
     onSignOut: () -> Unit,
-    onLinkCaregiver: (() -> Unit)? = null
+    onLinkCaregiver: (() -> Unit)? = null,
+    onEnterCode: (() -> Unit)? = null // (caregivers only, CARE-32)
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -70,6 +71,12 @@ fun PlaceholderHome(
         onLinkCaregiver?.let {
             Button(onClick = it, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 Text("Link a Caregiver", fontSize = 20.sp)
+            }
+        }
+        // Caregivers only (CARE-32): opens the enter-code screen. Patients don't get this button.
+        onEnterCode?.let {
+            Button(onClick = it, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                Text("Enter Link Code", fontSize = 20.sp)
             }
         }
 
