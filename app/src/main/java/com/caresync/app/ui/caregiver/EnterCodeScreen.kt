@@ -22,7 +22,7 @@ import com.caresync.app.data.LinkCodeRepository
  *
  * @param onBack called when the user taps Back / Done
  */
-@SuppressLint("UnusedBoxWithConstraintsScope") // false alarm: maxHeight IS used (screenHeight)
+@SuppressLint("UnusedBoxWithConstraintsScope") // false alarm: maxHeight is used below
 @Composable
 fun EnterCodeScreen(onBack: () -> Unit) {
     var code by remember { mutableStateOf("") }
@@ -34,12 +34,12 @@ fun EnterCodeScreen(onBack: () -> Unit) {
     // imePadding = push content above the keyboard. BoxWithConstraints gives us the screen height
     // (maxHeight) so the Column can still center itself while being scrollable.
     BoxWithConstraints(modifier = Modifier.fillMaxSize().imePadding()) {
-        val screenHeight = maxHeight            // ← NEW: grab the height here so it's clearly used
+        val screenHeight = maxHeight
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .heightIn(min = screenHeight)   // ← CHANGED: maxHeight → screenHeight
+                .heightIn(min = screenHeight)   // at least full height so centering still works
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
