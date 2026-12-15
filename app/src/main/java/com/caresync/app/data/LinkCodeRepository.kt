@@ -1,9 +1,11 @@
 package com.caresync.app.data
 
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.core.OnlineState
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Date
@@ -25,7 +27,7 @@ object LinkCodeRepository {
 
     private const val BAD_CODE = "That code didn't work. It may be wrong, already used, or expired. Ask the patient for a new one."
     private const val TRY_AGAIN = "Something went wrong. Please try again."
-
+    private const val OFFLINE = "Couldn't connect to CareSync. Check your internet and try again."
     // ───────────────────────── PATIENT SIDE (CARE-31) ─────────────────────────
 
     /**
@@ -100,7 +102,13 @@ object LinkCodeRepository {
                     else -> readMyProfile(user.uid, email, patientId, inviteId, onResult)
                 }
             }
-            .addOnFailureListener { onResult(false, BAD_CODE) }
+            .addOnFailureListener { e ->
+                // Rules said no (wrong / used / expired code) → bad code message.
+                // Anything else (offline, server down) → don't blame the code.
+                val denied = (e as? FirebaseFirestoreException)?.code ==
+                        FirebaseFirestoreException.Code.PERMISSION_DENIED
+                onResult(false, if (denied) BAD_CODE else OFFLINE)
+            }
     }
 
     /** Step 2: get my name exactly as saved in users/{uid}. The rules compare it field by field. */
