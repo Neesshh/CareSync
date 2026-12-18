@@ -116,5 +116,19 @@ class SyncWorker(
                 .getLong(KEY_LAST_SYNCED_MILLIS, -1L)
             return if (stored > 0L) stored else null
         }
+
+
+        // Stops any queued or running upload job (used on sign-out, CARE-91)
+        fun cancel(context: Context) {
+            WorkManager.getInstance(context.applicationContext)
+                .cancelUniqueWork(UNIQUE_WORK_NAME)
+        }
+
+        // Forgets the last sync time so the next user doesn't see it (used on sign-out, CARE-91)
+        fun clearLastSynced(context: Context) {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit { remove(KEY_LAST_SYNCED_MILLIS) }
+        }
     }
 }
