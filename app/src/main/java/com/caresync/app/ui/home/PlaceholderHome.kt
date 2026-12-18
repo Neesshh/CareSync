@@ -215,15 +215,9 @@ fun PlaceholderHome(
         }
         // end of reboot test button
 
-        Button(onClick = {
-                // Sprint 3 (CARE-82): clear locally scheduled alarms before signing out.
-                AlarmSyncManager(context).cancelAllLocalAlarms()
-                onSignOut()
-            },
-            modifier = Modifier.fillMaxWidth().height(56.dp)
-        ) {
+        // Sign-out cleanup (alarms, offline cache, sync) lives in SignOutManager (CARE-91)
+        Button(onClick = onSignOut, modifier = Modifier.fillMaxWidth().height(56.dp)) {
             Text("Sign Out", fontSize = 20.sp)
-
         }
     }
 }

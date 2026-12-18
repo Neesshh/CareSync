@@ -1,5 +1,9 @@
 package com.caresync.app
 
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.caresync.app.data.SignOutManager
+import kotlinx.coroutines.launch
 import com.caresync.app.ui.caregiver.EnterCodeScreen
 import com.caresync.app.ui.home.NotificationPermissionPrompt
 import android.os.Bundle
@@ -66,6 +70,9 @@ fun CareSyncApp() {
     var roleChecked by remember { mutableStateOf(false) }             // true once we've asked Firestore
     var name by remember { mutableStateOf<Name?>(null) }
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()   // lets us run the sign-out cleanup without freezing the screen
+
     when (screen) {
         "login" -> LoginScreen(
             onLoggedIn = { screen = "home" },
@@ -103,11 +110,14 @@ fun CareSyncApp() {
                     else -> "Home (no profile found)"
                 },
                 onSignOut = {
-                    AuthRepository.signOut()
-                    name = null
-                    role = null
-                    roleChecked = false
-                    screen = "login"
+                    // CARE-91: wipe this phone's CareSync data, then sign out
+                    scope.launch {
+                        SignOutManager.signOut(context)
+                        name = null
+                        role = null
+                        roleChecked = false
+                        screen = "login"
+                    }
                 },
                 // CARE-31: only patients get the "Link a Caregiver" button
                 onLinkCaregiver = if (role == UserRole.PATIENT) { { screen = "linkCode" } } else null,
