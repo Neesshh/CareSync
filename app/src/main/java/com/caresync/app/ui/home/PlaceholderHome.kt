@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.caresync.app.ui.patient.CaregiverRequestsButton
 import com.caresync.app.data.model.Name
 import com.caresync.app.services.AlarmItem
 import com.caresync.app.services.AlarmScheduler
@@ -39,7 +40,8 @@ fun PlaceholderHome(
     title: String,
     onSignOut: () -> Unit,
     onLinkCaregiver: (() -> Unit)? = null,
-    onEnterCode: (() -> Unit)? = null // (caregivers only, CARE-32)
+    onEnterCode: (() -> Unit)? = null, // caregivers only (CARE-32)
+    onViewRequests: (() -> Unit)? = null // patients only (CARE-97)
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -73,6 +75,10 @@ fun PlaceholderHome(
                 Text("Link a Caregiver", fontSize = 20.sp)
             }
         }
+
+        // Patients only (CARE-97): see and answer caregiver requests. Shows a count when some are waiting.
+        onViewRequests?.let { CaregiverRequestsButton(onClick = it) }
+
         // Caregivers only (CARE-32): opens the enter-code screen. Patients don't get this button.
         onEnterCode?.let {
             Button(onClick = it, modifier = Modifier.fillMaxWidth().height(56.dp)) {

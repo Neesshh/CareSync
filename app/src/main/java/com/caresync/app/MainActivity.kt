@@ -4,6 +4,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import com.caresync.app.data.SignOutManager
 import kotlinx.coroutines.launch
+import com.caresync.app.ui.patient.CaregiverRequestsScreen
 import com.caresync.app.ui.caregiver.EnterCodeScreen
 import com.caresync.app.ui.home.NotificationPermissionPrompt
 import android.os.Bundle
@@ -122,7 +123,9 @@ fun CareSyncApp() {
                 // CARE-31: only patients get the "Link a Caregiver" button
                 onLinkCaregiver = if (role == UserRole.PATIENT) { { screen = "linkCode" } } else null,
                 // CARE-32: only caregivers get the "Enter Link Code" button
-                onEnterCode = if (role == UserRole.CAREGIVER) { { screen = "enterCode" } } else null
+                onEnterCode = if (role == UserRole.CAREGIVER) { { screen = "enterCode" } } else null,
+                // CARE-97: only patients get the "Caregiver Requests" button
+                onViewRequests = if (role == UserRole.PATIENT) { { screen = "caregiverRequests" } } else null
             )
         }
 
@@ -131,5 +134,8 @@ fun CareSyncApp() {
 
         // CARE-32: caregiver types the patient's code to link
         "enterCode" -> EnterCodeScreen(onBack = { screen = "home" })
+
+        // CARE-97: patient approves or declines caregiver requests
+        "caregiverRequests" -> CaregiverRequestsScreen(onBack = { screen = "home" })
     }
 }
