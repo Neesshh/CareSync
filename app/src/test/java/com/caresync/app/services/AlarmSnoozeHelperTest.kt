@@ -134,5 +134,48 @@ class AlarmSnoozeHelperTest {
             )
         )
     }
+
+    @Test
+    fun resolveEffectiveScheduledTimeMillis_preservesOriginalTimeForSnooze() {
+        val originalScheduled = 1_700_000_000_000L
+        val snoozeTrigger = originalScheduled + AlarmSnoozeHelper.SNOOZE_DURATION_MILLIS
+        val now = snoozeTrigger + 500L
+
+        assertEquals(
+            originalScheduled,
+            AlarmSnoozeHelper.resolveEffectiveScheduledTimeMillis(
+                isSnooze = true,
+                originalScheduledTimeMillis = originalScheduled,
+                firedTriggerMillis = snoozeTrigger,
+                fallbackNowMillis = now
+            )
+        )
+    }
+
+    @Test
+    fun resolveEffectiveScheduledTimeMillis_usesFiredTriggerForNonSnoozeOrMissingOriginal() {
+        val originalScheduled = 1_700_000_000_000L
+        val firedTrigger = originalScheduled + AlarmSnoozeHelper.SNOOZE_DURATION_MILLIS
+        val now = firedTrigger + 500L
+
+        assertEquals(
+            firedTrigger,
+            AlarmSnoozeHelper.resolveEffectiveScheduledTimeMillis(
+                isSnooze = false,
+                originalScheduledTimeMillis = originalScheduled,
+                firedTriggerMillis = firedTrigger,
+                fallbackNowMillis = now
+            )
+        )
+        assertEquals(
+            firedTrigger,
+            AlarmSnoozeHelper.resolveEffectiveScheduledTimeMillis(
+                isSnooze = true,
+                originalScheduledTimeMillis = null,
+                firedTriggerMillis = firedTrigger,
+                fallbackNowMillis = now
+            )
+        )
+    }
 }
 

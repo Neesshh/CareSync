@@ -38,6 +38,23 @@ object AlarmSnoozeHelper {
     }
 
     /**
+     * Resolves the scheduled timestamp to display and record on DoseLog.
+     * Snoozed alarms preserve the original dose's scheduled time so missed-dose checks and
+     * deterministic DoseLog IDs match the real dose rather than the snooze trigger time.
+     */
+    fun resolveEffectiveScheduledTimeMillis(
+        isSnooze: Boolean,
+        originalScheduledTimeMillis: Long?,
+        firedTriggerMillis: Long,
+        fallbackNowMillis: Long
+    ): Long = when {
+        isSnooze && originalScheduledTimeMillis != null && originalScheduledTimeMillis > 0L ->
+            originalScheduledTimeMillis
+        firedTriggerMillis > 0L -> firedTriggerMillis
+        else -> fallbackNowMillis
+    }
+
+    /**
      * Builds a distinct AlarmStorage key ("<scheduleId>_snooze") so scheduling a one-shot
      * snooze does not overwrite the medication's underlying recurring schedule entry.
      */

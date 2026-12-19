@@ -218,7 +218,8 @@ fun ReminderAlertScreen(
             scheduleId = snoozeKey,
             medicationName = alertData.medicationName,
             dosageText = alertData.dosageText,
-            triggerTimeMillis = snoozeTriggerMillis
+            triggerTimeMillis = snoozeTriggerMillis,
+            originalScheduledTimeMillis = alertData.scheduledTimeMillis
         )
 
         val scheduled = scheduler.schedule(snoozeItem)

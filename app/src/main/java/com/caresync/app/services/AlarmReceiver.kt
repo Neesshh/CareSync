@@ -25,6 +25,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val dosageText =
             intent.getStringExtra(EXTRA_DOSAGE_TEXT) ?: "Time to take your scheduled dose."
         val firedTriggerMillis = intent.getLongExtra(EXTRA_TRIGGER_TIME_MILLIS, 0L)
+        val originalScheduledMillis = intent.getLongExtra(EXTRA_ORIGINAL_SCHEDULED_TIME_MILLIS, 0L)
 
         Log.i(
             TAG,
@@ -37,16 +38,11 @@ class AlarmReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         AlarmStorage(appContext).remove(rawScheduleId)
 
-        val effectiveScheduledMillis =
-            if (firedTriggerMillis > 0L) firedTriggerMillis else System.currentTimeMillis()
-
-        // Show notification right away, deep-linking back with the original scheduleId so DoseLog lookup works.
-        AlarmNotificationHelper.showReminderNotification(
-            context = appContext,
-            scheduleId = originalScheduleId,
-            medicationName = medicationName,
-            dosageText = dosageText,
-            scheduledTimeMillis = effectiveScheduledMillis
+        val effectiveScheduledMillis = AlarmSnoozeHelper.resolveEffectiveScheduledTimeMillis(
+            isSnooze = isSnooze,
+            originalScheduledTimeMillis = originalScheduledMillis.takeIf { it > 0L },
+            firedTriggerMillis = firedTriggerMillis,
+            fallbackNowMillis = System.currentTimeMillis()
         )
 
         // CARE-99: One-shot snooze alarms must not trigger a duplicate recurring reschedule from Room.
@@ -148,5 +144,8 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_MEDICATION_NAME = "com.caresync.app.EXTRA_MEDICATION_NAME"
         const val EXTRA_DOSAGE_TEXT = "com.caresync.app.EXTRA_DOSAGE_TEXT"
         const val EXTRA_TRIGGER_TIME_MILLIS = "com.caresync.app.EXTRA_TRIGGER_TIME_MILLIS"
+
+        const val EXTRA_ORIGINAL_SCHEDULED_TIME_MILLIS =
+            "com.caresync.app.EXTRA_ORIGINAL_SCHEDULED_TIME_MILLIS"
     }
 }
