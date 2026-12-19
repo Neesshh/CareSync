@@ -179,15 +179,33 @@ class AlarmSyncManager(
         // Cancel any previously stored alarms whose schedules are no longer active.
         var canceledCount = 0
         for (storedAlarm in alarmStorage.getAll()) {
-            if (storedAlarm.scheduleId !in activeScheduleIds) {
-                alarmScheduler.cancel(storedAlarm.scheduleId)
-                canceledCount++
-                Log.i(
-                    TAG,
-                    "Canceled stale/inactive alarm: scheduleId=${storedAlarm.scheduleId}, " +
-                            "medication=${storedAlarm.medicationName}"
+            if (storedAlarm.scheduleId in activeScheduleIds) continue
+
+            // CARE-99: Preserve active future one-shot snooze alarms unless their schedule
+            // was explicitly synced as inactive/discontinued.
+            if (AlarmSnoozeHelper.shouldPreserveSnoozeDuringSync(
+                    storedScheduleId = storedAlarm.scheduleId,
+                    triggerTimeMillis = storedAlarm.triggerTimeMillis,
+                    nowMillis = nowMillis,
+                    knownScheduleIds = schedulesById.keys,
+                    activeScheduleIds = activeScheduleIds
                 )
+            ) {
+                Log.d(
+                    TAG,
+                    "Preserving active one-shot snooze alarm: scheduleId=${storedAlarm.scheduleId}, " +
+                            "triggerAt=${storedAlarm.triggerTimeMillis}"
+                )
+                continue
             }
+
+            alarmScheduler.cancel(storedAlarm.scheduleId)
+            canceledCount++
+            Log.i(
+                TAG,
+                "Canceled stale/inactive alarm: scheduleId=${storedAlarm.scheduleId}, " +
+                        "medication=${storedAlarm.medicationName}"
+            )
         }
 
         Log.i(

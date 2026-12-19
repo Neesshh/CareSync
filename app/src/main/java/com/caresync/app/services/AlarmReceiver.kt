@@ -18,29 +18,45 @@ import kotlinx.coroutines.launch
 class AlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val scheduleId = intent.getStringExtra(EXTRA_SCHEDULE_ID) ?: DEFAULT_SCHEDULE_ID
+        val rawScheduleId = intent.getStringExtra(EXTRA_SCHEDULE_ID) ?: DEFAULT_SCHEDULE_ID
+        val isSnooze = AlarmSnoozeHelper.isSnoozeKey(rawScheduleId)
+        val originalScheduleId = AlarmSnoozeHelper.extractOriginalScheduleId(rawScheduleId)
         val medicationName = intent.getStringExtra(EXTRA_MEDICATION_NAME) ?: "Medication"
         val dosageText =
             intent.getStringExtra(EXTRA_DOSAGE_TEXT) ?: "Time to take your scheduled dose."
         val firedTriggerMillis = intent.getLongExtra(EXTRA_TRIGGER_TIME_MILLIS, 0L)
 
-        Log.i(TAG, "Alarm received for scheduleId=$scheduleId, medication=$medicationName")
+        Log.i(
+            TAG,
+            "Alarm received for key=$rawScheduleId (originalScheduleId=$originalScheduleId, " +
+                    "isSnooze=$isSnooze), medication=$medicationName"
+        )
 
-        // Remove fired one shot alarm from local persistence.
+        // Remove the fired entry from AlarmStorage (only removes "<id>_snooze" for snoozed alarms,
+        // preserving the underlying recurring "<id>" entry).
         val appContext = context.applicationContext
-        AlarmStorage(appContext).remove(scheduleId)
+        AlarmStorage(appContext).remove(rawScheduleId)
 
         val effectiveScheduledMillis =
             if (firedTriggerMillis > 0L) firedTriggerMillis else System.currentTimeMillis()
 
-        // Show notification right away so the patient is alerted without waiting for DB I/O.
+        // Show notification right away, deep-linking back with the original scheduleId so DoseLog lookup works.
         AlarmNotificationHelper.showReminderNotification(
             context = appContext,
-            scheduleId = scheduleId,
+            scheduleId = originalScheduleId,
             medicationName = medicationName,
             dosageText = dosageText,
             scheduledTimeMillis = effectiveScheduledMillis
         )
+
+        // CARE-99: One-shot snooze alarms must not trigger a duplicate recurring reschedule from Room.
+        if (isSnooze) {
+            Log.i(
+                TAG,
+                "Cleared one-shot snooze alarm key=$rawScheduleId; skipping recurring Room reschedule."
+            )
+            return
+        }
 
         // Reschedule the next occurrence offline from Room using goAsync().
         val pendingResult = goAsync()
@@ -48,11 +64,11 @@ class AlarmReceiver : BroadcastReceiver() {
             try {
                 rescheduleNextRecurringDose(
                     context = appContext,
-                    scheduleId = scheduleId,
+                    scheduleId = originalScheduleId,
                     firedTriggerMillis = firedTriggerMillis
                 )
             } catch (e: Exception) {
-                Log.e(TAG, "Error rescheduling recurring alarm for scheduleId=$scheduleId", e)
+                Log.e(TAG, "Error rescheduling recurring alarm for scheduleId=$originalScheduleId", e)
             } finally {
                 pendingResult.finish()
             }
