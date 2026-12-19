@@ -111,7 +111,10 @@ fun SignUpScreen(
                             // Step 2: save their profile (name, role, etc.) to Firestore
                             UserRepository.createProfile(name, email, chosenRole) { saveError ->
                                 loading = false
-                                if (saveError == null) onSignedUp(chosenRole) else error = saveError
+                                // Login was created but the profile didn't save. Logging in will open the
+                                // "Finish Setting Up" screen (CARE-95), so tell them that instead of "try again".
+                                if (saveError == null) onSignedUp(chosenRole)
+                                else error = "Your account was created, but your details didn't save. Please log in to finish setting up."
                             }
                         }
                     }
@@ -131,7 +134,7 @@ fun SignUpScreen(
 
 /** One radio-button row. The whole 56dp row is tappable, not just the small circle (easier for seniors). */
 @Composable
-private fun RoleOption(label: String, selected: Boolean, onSelect: () -> Unit) {
+internal fun RoleOption(label: String, selected: Boolean, onSelect: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

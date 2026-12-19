@@ -24,10 +24,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.caresync.app.data.AuthRepository
+import com.caresync.app.data.ProfileCheck
 import com.caresync.app.data.UserRepository
 import com.caresync.app.data.UserRole
 import com.caresync.app.data.model.Name
+import com.caresync.app.ui.auth.FinishProfileScreen
 import com.caresync.app.ui.auth.LoginScreen
+import com.caresync.app.ui.auth.ProfileLoadErrorScreen
 import com.caresync.app.ui.auth.SignUpScreen
 import com.caresync.app.ui.home.PlaceholderHome
 import com.caresync.app.ui.patient.LinkCaregiverScreen
@@ -154,6 +157,18 @@ fun CareSyncApp(
         }
     }
 
+    // CARE-91: wipe this phone's CareSync data, then sign out.
+    // CARE-95: one shared version so every screen with a Sign Out button does the same cleanup.
+    val signOut: () -> Unit = {
+        scope.launch {
+            SignOutManager.signOut(context)
+            name = null
+            role = null
+            roleChecked = false
+            screen = "login"
+        }
+    }
+
     when (screen) {
         "login" -> LoginScreen(
             onLoggedIn = { screen = "home" },
@@ -166,13 +181,18 @@ fun CareSyncApp(
         )
 
         "home" -> {
-            // Runs once when Home appears. If we don't know the role yet (user just logged in,
-            // or reopened the app), read it from Firestore. roleChecked lets us show "Loading..."
+            // Runs when Home appears. If we don't know the role yet (user just logged in,
+            // or reopened the app), check their profile. roleChecked lets us show "Loading..."
             // instead of the wrong screen while we wait.
             LaunchedEffect(Unit) {
                 if (role == null) {
-                    UserRepository.getRole { savedRole ->
-                        role = savedRole
+                    // CARE-95: tells "no profile" apart from "couldn't check" (offline)
+                    UserRepository.checkProfile { result ->
+                        when (result) {
+                            is ProfileCheck.Found -> role = result.role
+                            ProfileCheck.Missing -> screen = "finishProfile"
+                            ProfileCheck.Failed -> screen = "profileError"
+                        }
                         roleChecked = true
                     }
                 } else {
@@ -190,16 +210,7 @@ fun CareSyncApp(
                     !roleChecked -> "Loading..."
                     else -> "Home (no profile found)"
                 },
-                onSignOut = {
-                    // CARE-91: wipe this phone's CareSync data, then sign out
-                    scope.launch {
-                        SignOutManager.signOut(context)
-                        name = null
-                        role = null
-                        roleChecked = false
-                        screen = "login"
-                    }
-                },
+                onSignOut = signOut,
                 // CARE-31: only patients get the "Link a Caregiver" button
                 onLinkCaregiver = if (role == UserRole.PATIENT) {
                     { screen = "linkCode" }
@@ -224,7 +235,19 @@ fun CareSyncApp(
         // CARE-97: patient approves or declines caregiver requests
         "caregiverRequests" -> CaregiverRequestsScreen(onBack = { screen = "home" })
 
-        /// CARE-83: patient confirms or skips a medication dose from a tapped reminder notification
+        // CARE-95: signed in but no profile → collect name + role, then go home
+        "finishProfile" -> FinishProfileScreen(
+            onFinished = { chosenRole -> role = chosenRole; screen = "home" },
+            onSignOut = signOut
+        )
+
+        // CARE-95: couldn't check the profile (offline / error) → retry instead of guessing
+        "profileError" -> ProfileLoadErrorScreen(
+            onRetry = { roleChecked = false; screen = "home" },
+            onSignOut = signOut
+        )
+        
+        // CARE-83: patient confirms or skips a medication dose from a tapped reminder notification
         "reminderAlert" -> {
             val alertData = pendingReminder
             if (alertData != null) {
