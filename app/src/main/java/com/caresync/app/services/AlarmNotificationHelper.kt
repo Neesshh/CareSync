@@ -23,6 +23,13 @@ object AlarmNotificationHelper{
     private const val CHANNEL_NAME = "Medication Reminders"
     private const val CHANNEL_DESCRIPTION = "High-priority local alerts for scheduled CareSync medications."
 
+    const val ACTION_OPEN_REMINDER_ALERT = "com.caresync.app.ACTION_OPEN_REMINDER_ALERT"
+    const val EXTRA_OPEN_REMINDER_ALERT = "com.caresync.app.EXTRA_OPEN_REMINDER_ALERT"
+    const val EXTRA_SCHEDULE_ID = "com.caresync.app.EXTRA_NOTIFICATION_SCHEDULE_ID"
+    const val EXTRA_MEDICATION_NAME = "com.caresync.app.EXTRA_NOTIFICATION_MEDICATION_NAME"
+    const val EXTRA_DOSAGE_TEXT = "com.caresync.app.EXTRA_NOTIFICATION_DOSAGE_TEXT"
+    const val EXTRA_SCHEDULED_TIME_MILLIS = "com.caresync.app.EXTRA_NOTIFICATION_SCHEDULED_TIME_MILLIS"
+
     /**
      * Ensures the high-importance notification channel exists on Android 8.0+ (API 26+).
      * safe to call repeatedly. Android ignores creation if the channel already exists.
@@ -44,16 +51,15 @@ object AlarmNotificationHelper{
         }
     }
     /**
-     * Posts a visible medication reminder notification with sound and vibration.
-     * Note for future me: Android 13+ (API 33+) requires runtime POST_NOTIFICATIONS permission;
-     * if it is not granted, we log and exit safely instead of crashing.
+     * Posts a visible medication reminder notification with sound, vibration, and deep-link extras
+     * to open ReminderAlertScreen across both cold starts and warm starts.
      */
-
     fun showReminderNotification(
         context: Context,
         scheduleId: String,
         medicationName: String,
-        dosageText: String
+        dosageText: String,
+        scheduledTimeMillis: Long = System.currentTimeMillis()
     ) {
         ensureNotificationChannel(context)
 
@@ -68,9 +74,17 @@ object AlarmNotificationHelper{
                 return
             }
         }
-        // Tapping the notification opens CareSync (sprint 3 will deep link to the reminder alert screen)
+
         val tapIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            action = ACTION_OPEN_REMINDER_ALERT
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_OPEN_REMINDER_ALERT, true)
+            putExtra(EXTRA_SCHEDULE_ID, scheduleId)
+            putExtra(EXTRA_MEDICATION_NAME, medicationName)
+            putExtra(EXTRA_DOSAGE_TEXT, dosageText)
+            putExtra(EXTRA_SCHEDULED_TIME_MILLIS, scheduledTimeMillis)
         }
 
         val tapPendingIntent = PendingIntent.getActivity(
@@ -79,8 +93,6 @@ object AlarmNotificationHelper{
             tapIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        // using a built in Android alarm icon for spring 2 so this compiles without custome drawable dependency
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Time to Take $medicationName")
@@ -96,5 +108,12 @@ object AlarmNotificationHelper{
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(scheduleId.hashCode(), notification)
+    }
+
+    /** Dismisses an active reminder notification for the given schedule once handled. */
+    fun cancelReminderNotification(context: Context, scheduleId: String) {
+        val notificationManager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.cancel(scheduleId.hashCode())
     }
 }
