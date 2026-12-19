@@ -30,12 +30,16 @@ class AlarmReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         AlarmStorage(appContext).remove(scheduleId)
 
+        val effectiveScheduledMillis =
+            if (firedTriggerMillis > 0L) firedTriggerMillis else System.currentTimeMillis()
+
         // Show notification right away so the patient is alerted without waiting for DB I/O.
         AlarmNotificationHelper.showReminderNotification(
             context = appContext,
             scheduleId = scheduleId,
             medicationName = medicationName,
-            dosageText = dosageText
+            dosageText = dosageText,
+            scheduledTimeMillis = effectiveScheduledMillis
         )
 
         // Reschedule the next occurrence offline from Room using goAsync().

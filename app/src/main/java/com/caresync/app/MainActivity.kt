@@ -32,13 +32,23 @@ import com.caresync.app.ui.auth.SignUpScreen
 import com.caresync.app.ui.home.PlaceholderHome
 import com.caresync.app.ui.patient.LinkCaregiverScreen
 import com.caresync.app.ui.theme.CareSyncTheme
+import android.content.Intent
+import com.caresync.app.services.AlarmNotificationHelper
+import com.caresync.app.ui.patient.ReminderAlertData
+import com.caresync.app.ui.patient.ReminderAlertScreen
+
 
 /** App entry point. Sets the theme and shows CareSyncApp(), which handles which screen is visible. */
 class MainActivity : ComponentActivity() {
+    // CARE-83: holds deep-linked reminder alert payload across cold and warm starts
+    private var pendingReminder by mutableStateOf<ReminderAlertData?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        pendingReminder = extractReminderAlert(intent)
 
         setContent {
             CareSyncTheme {
@@ -46,11 +56,62 @@ class MainActivity : ComponentActivity() {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
                         NotificationPermissionPrompt()
-                        CareSyncApp()
+                        CareSyncApp(
+                            pendingReminder = pendingReminder,
+                            onReminderHandled = {
+                                pendingReminder = null
+                                clearReminderExtras(intent)
+                            }
+                        )
                     }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractReminderAlert(intent)?.let { alertData ->
+            pendingReminder = alertData
+        }
+    }
+
+    private fun extractReminderAlert(launchIntent: Intent?): ReminderAlertData? {
+        if (launchIntent == null) return null
+        val isReminderLaunch = launchIntent.getBooleanExtra(
+            AlarmNotificationHelper.EXTRA_OPEN_REMINDER_ALERT,
+            false
+        ) || launchIntent.action == AlarmNotificationHelper.ACTION_OPEN_REMINDER_ALERT
+        if (!isReminderLaunch) return null
+
+        val scheduleId = launchIntent.getStringExtra(AlarmNotificationHelper.EXTRA_SCHEDULE_ID)
+            ?: return null
+        val medicationName = launchIntent.getStringExtra(AlarmNotificationHelper.EXTRA_MEDICATION_NAME)
+            ?: "Medication"
+        val dosageText = launchIntent.getStringExtra(AlarmNotificationHelper.EXTRA_DOSAGE_TEXT)
+            ?: "Take as directed"
+        val scheduledTimeMillis = launchIntent.getLongExtra(
+            AlarmNotificationHelper.EXTRA_SCHEDULED_TIME_MILLIS,
+            System.currentTimeMillis()
+        )
+
+        return ReminderAlertData(
+            scheduleId = scheduleId,
+            medicationName = medicationName,
+            dosageText = dosageText,
+            scheduledTimeMillis = scheduledTimeMillis
+        )
+    }
+
+    private fun clearReminderExtras(launchIntent: Intent?) {
+        if (launchIntent == null) return
+        launchIntent.action = null
+        launchIntent.removeExtra(AlarmNotificationHelper.EXTRA_OPEN_REMINDER_ALERT)
+        launchIntent.removeExtra(AlarmNotificationHelper.EXTRA_SCHEDULE_ID)
+        launchIntent.removeExtra(AlarmNotificationHelper.EXTRA_MEDICATION_NAME)
+        launchIntent.removeExtra(AlarmNotificationHelper.EXTRA_DOSAGE_TEXT)
+        launchIntent.removeExtra(AlarmNotificationHelper.EXTRA_SCHEDULED_TIME_MILLIS)
     }
 }
 
@@ -64,15 +125,26 @@ class MainActivity : ComponentActivity() {
  * Only ADD lines here; don't reformat others' code (avoids merge conflicts).
  */
 @Composable
-fun CareSyncApp() {
+fun CareSyncApp(
+    pendingReminder: ReminderAlertData? = null,
+    onReminderHandled: () -> Unit = {}
+) {
     // Start on Home if already logged in, otherwise Login
-    var screen by remember { mutableStateOf(if (AuthRepository.isSignedIn()) "home" else "login") }
+    var screen by remember { mutableStateOf(when { pendingReminder != null -> "reminderAlert"
+        AuthRepository.isSignedIn() -> "home" else -> "login" } ) }
     var role by remember { mutableStateOf<UserRole?>(null) }          // null = don't know yet
     var roleChecked by remember { mutableStateOf(false) }             // true once we've asked Firestore
     var name by remember { mutableStateOf<Name?>(null) }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()   // lets us run the sign-out cleanup without freezing the screen
+
+    // CARE-83: handle warm-start notification taps delivered through onNewIntent()
+    LaunchedEffect(pendingReminder) {
+        if (pendingReminder != null) {
+            screen = "reminderAlert"
+        }
+    }
 
     when (screen) {
         "login" -> LoginScreen(
@@ -137,5 +209,21 @@ fun CareSyncApp() {
 
         // CARE-97: patient approves or declines caregiver requests
         "caregiverRequests" -> CaregiverRequestsScreen(onBack = { screen = "home" })
+
+        // CARE-83: patient confirms or skips a medication dose from a tapped reminder notification
+        "reminderAlert" -> {
+            val alertData = pendingReminder
+            if (alertData != null) {
+                ReminderAlertScreen(
+                    alertData = alertData,
+                    onDismiss = {
+                        onReminderHandled()
+                        screen = if (AuthRepository.isSignedIn()) "home" else "login"
+                    }
+                )
+            } else {
+                screen = if (AuthRepository.isSignedIn()) "home" else "login"
+            }
+        }
     }
 }
