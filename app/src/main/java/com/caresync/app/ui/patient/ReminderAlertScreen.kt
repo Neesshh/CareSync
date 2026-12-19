@@ -63,6 +63,10 @@ data class ReminderAlertData(
     val scheduledTimeMillis: Long
 )
 
+private sealed class DoseSaveOutcome {
+    data class Saved(val logId: String) : DoseSaveOutcome()
+    data object WrongAccount : DoseSaveOutcome()
+}
 /**
  * High contrast, senior friendly medication reminder alert screen (CARE-83).
  * Lets a patient confirm they took or skipped a scheduled dose and records a DoseLog entry.
@@ -104,19 +108,32 @@ fun ReminderAlertScreen(
                 withContext(Dispatchers.IO) {
                     val database = CareSyncDatabase.getInstance(appContext)
                     val scheduleEntity = database.scheduleDao().getById(alertData.scheduleId)
-                    val medicationId = scheduleEntity?.medicationId ?: ""
+
+                    // Guard against logging a stale reminder under a different signed-in account
+                    if (scheduleEntity == null || scheduleEntity.patientId != currentUser.uid) {
+                        Log.w(
+                            TAG,
+                            "Skipping DoseLog save for scheduleId=${alertData.scheduleId}: " +
+                                    "schedule not found or belongs to another user."
+                        )
+                        AlarmNotificationHelper.cancelReminderNotification(
+                            context = appContext,
+                            scheduleId = alertData.scheduleId
+                        )
+                        return@withContext DoseSaveOutcome.WrongAccount
+                    }
 
                     val doseLog = DoseLog(
                         logId = buildDoseLogId(alertData.scheduleId, alertData.scheduledTimeMillis),
                         patientId = currentUser.uid,
-                        medicationId = medicationId,
+                        medicationId = scheduleEntity.medicationId,
                         scheduleId = alertData.scheduleId,
                         scheduledAt = Timestamp(Date(alertData.scheduledTimeMillis)),
                         status = status,
                         reportedAt = Timestamp.now(),
                         undoneAt = null,
-                        doseAmount = 1.0,
-                        doseUnit = alertData.dosageText,
+                        doseAmount = scheduleEntity.doseAmount,
+                        doseUnit = scheduleEntity.doseUnit,
                         recordedOffline = !online,
                         missedAlertSent = false
                     )
@@ -131,22 +148,31 @@ fun ReminderAlertScreen(
                         scheduleId = alertData.scheduleId
                     )
 
-                    doseLog.logId
+                    DoseSaveOutcome.Saved(doseLog.logId)
                 }
             }
 
             isSaving = false
 
-            result.onSuccess { logId ->
-                Log.i(
-                    TAG,
-                    "Recorded DoseLog logId=$logId, status=$status, online=$online, scheduleId=${alertData.scheduleId}"
-                )
-                if (online) {
-                    onDismiss()
-                } else {
-                    offlineNotice =
-                        "You appear to be offline. Your response was saved on this device and will sync automatically once your connection returns."
+            result.onSuccess { outcome ->
+                when (outcome) {
+                    DoseSaveOutcome.WrongAccount -> {
+                        errorMessage =
+                            "This reminder does not belong to the currently signed-in account."
+                    }
+                    is DoseSaveOutcome.Saved -> {
+                        Log.i(
+                            TAG,
+                            "Recorded DoseLog logId=${outcome.logId}, status=$status, " +
+                                    "online=$online, scheduleId=${alertData.scheduleId}"
+                        )
+                        if (online) {
+                            onDismiss()
+                        } else {
+                            offlineNotice =
+                                "You appear to be offline. Your response was saved on this device and will sync automatically once your connection returns."
+                        }
+                    }
                 }
             }.onFailure { e ->
                 Log.e(TAG, "Failed to record dose for scheduleId=${alertData.scheduleId}", e)
@@ -320,7 +346,8 @@ private fun isNetworkAvailable(context: Context): Boolean {
             ?: return false
         val activeNetwork = cm.activeNetwork ?: return false
         val capabilities = cm.getNetworkCapabilities(activeNetwork) ?: return false
-        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     } catch (e: SecurityException) {
         Log.w(TAG, "Missing ACCESS_NETWORK_STATE permission; assuming offline.", e)
         false

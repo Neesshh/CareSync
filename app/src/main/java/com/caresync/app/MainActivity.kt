@@ -130,14 +130,22 @@ fun CareSyncApp(
     onReminderHandled: () -> Unit = {}
 ) {
     // Start on Home if already logged in, otherwise Login
-    var screen by remember { mutableStateOf(when { pendingReminder != null -> "reminderAlert"
-        AuthRepository.isSignedIn() -> "home" else -> "login" } ) }
+    var screen by remember {
+        mutableStateOf(
+            when {
+                pendingReminder != null -> "reminderAlert"
+                AuthRepository.isSignedIn() -> "home"
+                else -> "login"
+            }
+        )
+    }
     var role by remember { mutableStateOf<UserRole?>(null) }          // null = don't know yet
     var roleChecked by remember { mutableStateOf(false) }             // true once we've asked Firestore
     var name by remember { mutableStateOf<Name?>(null) }
 
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()   // lets us run the sign-out cleanup without freezing the screen
+    val scope =
+        rememberCoroutineScope()   // lets us run the sign-out cleanup without freezing the screen
 
     // CARE-83: handle warm-start notification taps delivered through onNewIntent()
     LaunchedEffect(pendingReminder) {
@@ -170,12 +178,12 @@ fun CareSyncApp(
                 } else {
                     roleChecked = true
                 }
-                UserRepository.getName{ savedName ->
+                UserRepository.getName { savedName ->
                     name = savedName
                 }
             }
             PlaceholderHome(
-                name =  name ?: Name(),
+                name = name ?: Name(),
                 title = when {
                     role == UserRole.PATIENT -> "Patient Home"
                     role == UserRole.CAREGIVER -> "Caregiver Dashboard"
@@ -193,11 +201,17 @@ fun CareSyncApp(
                     }
                 },
                 // CARE-31: only patients get the "Link a Caregiver" button
-                onLinkCaregiver = if (role == UserRole.PATIENT) { { screen = "linkCode" } } else null,
+                onLinkCaregiver = if (role == UserRole.PATIENT) {
+                    { screen = "linkCode" }
+                } else null,
                 // CARE-32: only caregivers get the "Enter Link Code" button
-                onEnterCode = if (role == UserRole.CAREGIVER) { { screen = "enterCode" } } else null,
+                onEnterCode = if (role == UserRole.CAREGIVER) {
+                    { screen = "enterCode" }
+                } else null,
                 // CARE-97: only patients get the "Caregiver Requests" button
-                onViewRequests = if (role == UserRole.PATIENT) { { screen = "caregiverRequests" } } else null
+                onViewRequests = if (role == UserRole.PATIENT) {
+                    { screen = "caregiverRequests" }
+                } else null
             )
         }
 
@@ -210,7 +224,7 @@ fun CareSyncApp(
         // CARE-97: patient approves or declines caregiver requests
         "caregiverRequests" -> CaregiverRequestsScreen(onBack = { screen = "home" })
 
-        // CARE-83: patient confirms or skips a medication dose from a tapped reminder notification
+        /// CARE-83: patient confirms or skips a medication dose from a tapped reminder notification
         "reminderAlert" -> {
             val alertData = pendingReminder
             if (alertData != null) {
@@ -222,7 +236,9 @@ fun CareSyncApp(
                     }
                 )
             } else {
-                screen = if (AuthRepository.isSignedIn()) "home" else "login"
+                LaunchedEffect(Unit) {
+                    screen = if (AuthRepository.isSignedIn()) "home" else "login"
+                }
             }
         }
     }
