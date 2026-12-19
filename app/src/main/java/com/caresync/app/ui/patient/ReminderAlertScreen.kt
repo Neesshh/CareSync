@@ -50,6 +50,11 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.widget.Toast
+import com.caresync.app.services.AlarmItem
+import com.caresync.app.services.AlarmScheduler
+import com.caresync.app.services.AlarmSnoozeHelper
+import com.caresync.app.services.AlarmStorage
 
 private const val TAG = "ReminderAlertScreen"
 private const val STATUS_PATIENT_REPORTED = "patient_reported"
@@ -180,6 +185,77 @@ fun ReminderAlertScreen(
             }
         }
     }
+    fun snoozeReminder() {
+        if (isSaving) return
+
+        errorMessage = null
+        offlineNotice = null
+
+        val appContext = context.applicationContext
+        val scheduler = AlarmScheduler(appContext)
+        if (!scheduler.canScheduleExactAlarms()) {
+            Log.w(
+                TAG,
+                "Exact alarm permission revoked; cannot snooze scheduleId=${alertData.scheduleId}."
+            )
+            errorMessage =
+                "Exact alarm permission is turned off. Enable Alarms & Reminders in settings to snooze, or tap Mark as Taken or Skip Dose."
+            return
+        }
+
+        val snoozeKey = try {
+            AlarmSnoozeHelper.buildSnoozeKey(alertData.scheduleId)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Cannot build snooze key for invalid scheduleId='${alertData.scheduleId}'.", e)
+            errorMessage = "Couldn't snooze this reminder. Please mark it as taken or skipped."
+            return
+        }
+
+        val snoozeTriggerMillis = AlarmSnoozeHelper.computeSnoozeTriggerMillis(
+            nowMillis = System.currentTimeMillis()
+        )
+        val snoozeItem = AlarmItem(
+            scheduleId = snoozeKey,
+            medicationName = alertData.medicationName,
+            dosageText = alertData.dosageText,
+            triggerTimeMillis = snoozeTriggerMillis,
+            originalScheduledTimeMillis = alertData.scheduledTimeMillis
+        )
+
+        val scheduled = scheduler.schedule(snoozeItem)
+        if (!scheduled) {
+            Log.w(
+                TAG,
+                "AlarmScheduler failed to schedule snooze for key=$snoozeKey " +
+                        "(originalScheduleId=${alertData.scheduleId})."
+            )
+            errorMessage =
+                "Couldn't schedule a 15-minute snooze. Check your Alarms & Reminders permission and try again."
+            return
+        }
+
+        AlarmNotificationHelper.cancelReminderNotification(
+            context = appContext,
+            scheduleId = alertData.scheduleId
+        )
+
+        val storedKeys = AlarmStorage(appContext).getAll().map { it.scheduleId }
+        val snoozeTimeLabel = formatScheduledTime(snoozeTriggerMillis)
+        Log.i(
+            TAG,
+            "Snoozed reminder for 15 minutes: snoozeKey=$snoozeKey, " +
+                    "originalScheduleId=${alertData.scheduleId}, triggerAt=$snoozeTriggerMillis ($snoozeTimeLabel), " +
+                    "storedKeys=$storedKeys"
+        )
+
+        Toast.makeText(
+            appContext,
+            "Reminder snoozed for 15 minutes (until $snoozeTimeLabel).",
+            Toast.LENGTH_LONG
+        ).show()
+
+        onDismiss()
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -283,6 +359,22 @@ fun ReminderAlertScreen(
                     Text(
                         text = "Mark as Taken",
                         fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Button(
+                    onClick = { snoozeReminder() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 60.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondary,
+                        contentColor = MaterialTheme.colorScheme.onSecondary
+                    )
+                ) {
+                    Text(
+                        text = "Snooze 15 Min",
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
