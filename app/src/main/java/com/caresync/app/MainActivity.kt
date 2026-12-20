@@ -1,12 +1,6 @@
 package com.caresync.app
 
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
-import com.caresync.app.data.SignOutManager
-import kotlinx.coroutines.launch
-import com.caresync.app.ui.patient.CaregiverRequestsScreen
-import com.caresync.app.ui.caregiver.EnterCodeScreen
-import com.caresync.app.ui.home.NotificationPermissionPrompt
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,30 +14,33 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.caresync.app.data.AuthRepository
 import com.caresync.app.data.ProfileCheck
+import com.caresync.app.data.SignOutManager
 import com.caresync.app.data.UserRepository
 import com.caresync.app.data.UserRole
 import com.caresync.app.data.model.Name
+import com.caresync.app.services.AlarmNotificationHelper
 import com.caresync.app.ui.auth.FinishProfileScreen
-import com.caresync.app.data.model.User
-import com.caresync.app.data.model.UserProfile
 import com.caresync.app.ui.auth.LoginScreen
 import com.caresync.app.ui.auth.ProfileLoadErrorScreen
 import com.caresync.app.ui.auth.SignUpScreen
-import com.caresync.app.ui.caregiver.CaregiverDashboard
-import com.caresync.app.ui.caregiver.PatientSelectScreen
+import com.caresync.app.ui.caregiver.CaregiverView
+import com.caresync.app.ui.caregiver.EnterCodeScreen
 import com.caresync.app.ui.home.NotificationPermissionPrompt
 import com.caresync.app.ui.home.PlaceholderHome
+import com.caresync.app.ui.patient.CaregiverRequestsScreen
 import com.caresync.app.ui.patient.LinkCaregiverScreen
-import com.caresync.app.ui.theme.CareSyncTheme
-import android.content.Intent
-import com.caresync.app.services.AlarmNotificationHelper
 import com.caresync.app.ui.patient.ReminderAlertData
 import com.caresync.app.ui.patient.ReminderAlertScreen
+import com.caresync.app.ui.theme.CareSyncTheme
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.launch
 
 
 /** App entry point. Sets the theme and shows CareSyncApp(), which handles which screen is visible. */
@@ -150,7 +147,6 @@ fun CareSyncApp(
     var role by remember { mutableStateOf<UserRole?>(null) }          // null = don't know yet
     var roleChecked by remember { mutableStateOf(false) }             // true once we've asked Firestore
     //TODO: figure out if this is the best place to store the selected user
-    var selectedUser: UserProfile? by remember {mutableStateOf(null)}
 
     var name by remember { mutableStateOf<Name?>(null) }
 
@@ -188,70 +184,6 @@ fun CareSyncApp(
             onGoToLogin = { screen = "login" }
         )
 
-        "caregiver_home" -> {
-            //TODO: determine how we are going to get the list of patients
-            //region Temp Code for creating testing profiles
-            //randomly generated list of names for testing
-            val rawNames = listOf(
-                "Dianne Rowe",
-                "Clarissa Vincent",
-                "Valentin Matthews",
-                "Ed Mata",
-                "Elliott Oliver",
-                "Elliot Russell",
-                "Jayleen Sosa",
-                "Rudolph Hawkins",
-                "Kathy Bates",
-                "Emmalyn Landry"
-            )
-
-            // turn the names into UserProfiles that can be displayed
-            val testProfiles = mutableListOf<UserProfile>()
-            for(i in rawNames.indices) {
-                val splitName = rawNames[i].split(" ")
-                testProfiles.add(UserProfile(
-                    user = User(
-                        userId = i.toString(),
-                        name = Name(first = splitName[0], last = splitName[1])
-                    )
-                ))
-            }
-            //endregion
-            val profiles = testProfiles
-            PatientSelectScreen(
-                profiles=profiles,
-                onSignOut = {
-                    AuthRepository.signOut()
-                    role = null
-                    roleChecked = false
-                    screen = "login"
-                },
-                onSelectProfile = {
-                    profile -> selectedUser = profile
-                    screen = "caregiver_dashboard"
-                }
-            )
-        }
-
-        "caregiver_dashboard" -> {
-            //make sure we can't open the dashboard with no user
-            if(selectedUser == null)
-            {
-                screen = "caregiver_home"
-                return
-            }
-            else {
-                CaregiverDashboard(
-                    patient = selectedUser!!,
-                    onBack = {
-                        selectedUser = null
-                        screen = "caregiver_home"
-                    }
-                )
-            }
-
-        }
-
         "home" -> {
             // Runs when Home appears. If we don't know the role yet (user just logged in,
             // or reopened the app), check their profile. roleChecked lets us show "Loading..."
@@ -275,34 +207,36 @@ fun CareSyncApp(
                 }
             }
 
-            //TODO: determine if this is the intended way to navigate
+            //TODO: figure out why this is still showing the placeholder home
             if(role == UserRole.CAREGIVER) {
-                screen = "caregiver_home"
-                return
+                //TODO: confirm if theres a different way I should do this
+                val user = FirebaseAuth.getInstance().currentUser?.uid
+                if(user != null) CaregiverView(user, onSignOut = signOut)
             }
-
-            PlaceholderHome(
-                name = name ?: Name(),
-                title = when {
-                    role == UserRole.PATIENT -> "Patient Home"
-                    role == UserRole.CAREGIVER -> "Caregiver Dashboard"
-                    !roleChecked -> "Loading..."
-                    else -> "Home (no profile found)"
-                },
-                onSignOut = signOut,
-                // CARE-31: only patients get the "Link a Caregiver" button
-                onLinkCaregiver = if (role == UserRole.PATIENT) {
-                    { screen = "linkCode" }
-                } else null,
-                // CARE-32: only caregivers get the "Enter Link Code" button
-                onEnterCode = if (role == UserRole.CAREGIVER) {
-                    { screen = "enterCode" }
-                } else null,
-                // CARE-97: only patients get the "Caregiver Requests" button
-                onViewRequests = if (role == UserRole.PATIENT) {
-                    { screen = "caregiverRequests" }
-                } else null
-            )
+            else {
+                PlaceholderHome(
+                    name = name ?: Name(),
+                    title = when {
+                        role == UserRole.PATIENT -> "Patient Home"
+                        role == UserRole.CAREGIVER -> "Caregiver Dashboard"
+                        !roleChecked -> "Loading..."
+                        else -> "Home (no profile found)"
+                    },
+                    onSignOut = signOut,
+                    // CARE-31: only patients get the "Link a Caregiver" button
+                    onLinkCaregiver = if (role == UserRole.PATIENT) {
+                        { screen = "linkCode" }
+                    } else null,
+                    // CARE-32: only caregivers get the "Enter Link Code" button
+                    onEnterCode = if (role == UserRole.CAREGIVER) {
+                        { screen = "enterCode" }
+                    } else null,
+                    // CARE-97: only patients get the "Caregiver Requests" button
+                    onViewRequests = if (role == UserRole.PATIENT) {
+                        { screen = "caregiverRequests" }
+                    } else null
+                )
+            }
         }
 
         // CARE-31: patient shares a one-time code with their caregiver

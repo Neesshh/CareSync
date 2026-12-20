@@ -3,15 +3,18 @@ package com.caresync.app.ui.caregiver
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -28,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.caresync.app.R
 import com.caresync.app.data.model.Name
 import com.caresync.app.data.model.User
 import com.caresync.app.data.model.UserProfile
@@ -38,8 +42,9 @@ import com.caresync.app.ui.theme.CareSyncTheme
 @Composable
 fun PatientSelectScreen(
     profiles: List<UserProfile>,
-    onSignOut: () -> Unit = {},
-    onSelectProfile: (UserProfile) -> Unit = {}
+    onSignOut: () -> Unit,
+    onSelectProfile: (UserProfile) -> Unit,
+    onNewPressed: () -> Unit
 ) {
     val patients = UserTrie()
     patients.insert(profiles)
@@ -49,12 +54,38 @@ fun PatientSelectScreen(
     Scaffold(
         topBar = {
             Row {
-                Button(onClick = {onSignOut()}) {
-                    Text("Sign Out")
+                //Sign-out button
+                Button(
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically),
+                    onClick = onSignOut,
+                    contentPadding = PaddingValues(all=2.dp)
+                ) {
+                    Icon(
+                        modifier = Modifier.size(24.dp),
+                        painter = painterResource(R.drawable.ic_logout),
+                        contentDescription = "sign-out icon"
+                    )
                 }
-                PatientSearch(value = "", onValueChange = {
+                PatientSearch(
+                    modifier = Modifier.weight(1f),
+                    value = "",
+                    onValueChange = {
                     search = it
                 })
+                //new patient button
+                Button(
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    onClick = onNewPressed,
+                    contentPadding = PaddingValues(all=0.dp)
+                ) {
+                    Icon(
+                        modifier = Modifier
+                            .size(24.dp),
+                        painter = painterResource(R.drawable.ic_positive_outline),
+                        contentDescription = "new patient icon"
+                    )
+                }
             }
         },
         bottomBar = {}
@@ -102,7 +133,12 @@ fun PatientSelectScreenPreview() {
     }
 
     CareSyncTheme {
-        PatientSelectScreen(profiles = testProfiles)
+        PatientSelectScreen(
+            profiles = testProfiles,
+            onSelectProfile = {},
+            onSignOut = {},
+            onNewPressed = {}
+        )
     }
 }
 
@@ -160,12 +196,11 @@ fun PatientCardPreview() {
 
 
 @Composable
-fun PatientSearch(value: String, onValueChange: (String) -> Unit) {
+fun PatientSearch(modifier: Modifier = Modifier, value: String, onValueChange: (String) -> Unit) {
     var text by rememberSaveable {mutableStateOf(value = value)}
     TextField(
 
-        modifier = Modifier
-            .fillMaxWidth(),
+        modifier = modifier,
         value = text,
         onValueChange = { newText ->
             text = newText
