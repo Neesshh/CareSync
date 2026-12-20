@@ -146,6 +146,23 @@ object LinkCodeRepository {
             .addOnFailureListener { onResult(false, TRY_AGAIN) }
     }
 
+    fun endLink(linkId: String, onResult: (Boolean) -> Unit) {
+        //get authenticated uid
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return onResult(false)
+        db.collection("careRelationships").document(linkId)
+            .update(
+                mapOf(
+                    "status" to "revoked",
+                    "revokedAt" to FieldValue.serverTimestamp(),
+                    "revokedBy" to uid
+                )
+            )
+            .addOnSuccessListener { onResult(true) }
+            .addOnFailureListener { onResult(false) }
+    }
+
+
+
     /**
      * Step 4: create the pending link AND mark the invite used, in ONE batch.
      * The rules check each half against the other (getAfter), so they must be saved together.

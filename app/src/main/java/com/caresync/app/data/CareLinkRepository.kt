@@ -1,9 +1,11 @@
 package com.caresync.app.data
 
 import com.caresync.app.data.model.Name
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.toObject
 
 /** A caregiver's link request, as the patient sees it (CARE-97). */
 data class LinkRequest(
@@ -12,6 +14,11 @@ data class LinkRequest(
     val caregiverEmail: String
 )
 
+data class ActiveLink(
+    val linkId : String,
+    val name : Name,
+    val email : String
+)
 /**
  * Patient side of caregiver links (CARE-97): see pending requests, approve, or decline.
  * Every change here is also checked by the CARE-75 Security Rules.
@@ -44,6 +51,55 @@ object CareLinkRepository {
             }
             .addOnFailureListener {
                 onResult(null, "Couldn't load requests. Check your internet and try again.")
+            }
+    }
+
+    fun getActiveLinks( role : UserRole, onResult:(List<ActiveLink>?, String?)->Unit ){
+        val (roleField, otherField) = when (role) {
+            UserRole.PATIENT -> "patientId" to "caregiverId"
+            UserRole.CAREGIVER -> "caregiverId" to "patientId"
+        }
+        val uid = FirebaseAuth.getInstance().currentUser?.uid?:return onResult(null, "You're not signed in. Please try again")
+
+        db.collection("careRelationships")
+            .whereEqualTo(roleField, uid)
+            .whereEqualTo("status", "active")
+            .get()
+            .addOnSuccessListener { querySnapshot ->
+                when (role) {
+                    UserRole.PATIENT -> {
+                        val requests = querySnapshot.documents.map { relationshipDoc ->
+                            ActiveLink(
+                                linkId = relationshipDoc.id,
+                                name = relationshipDoc.get("caregiverName", Name::class.java) ?: Name(),
+                                email = relationshipDoc.getString("caregiverEmail") ?: ""
+                            )
+                        }
+                        onResult(requests,null)
+                    }
+                    UserRole.CAREGIVER ->{
+                        val requests = querySnapshot.documents.mapNotNull { relationshipDoc ->
+                            val patientId = relationshipDoc.getString(otherField)
+                                ?: return@mapNotNull null
+                            db.collection("users").document(patientId).get()
+                                .continueWith { task ->
+                                    val patientDoc = task.result
+                                    ActiveLink(
+                                        linkId = relationshipDoc.id,
+                                        name = patientDoc.get("name", Name::class.java)?: Name(),
+                                        email = patientDoc.getString("email") ?: ""
+                                    )
+                                }
+
+                        }
+                        Tasks.whenAllSuccess<ActiveLink>(requests)
+                            .addOnSuccessListener { activeLinks ->
+                                onResult(activeLinks, null)
+                            }
+
+                    }
+                }
+
             }
     }
 
