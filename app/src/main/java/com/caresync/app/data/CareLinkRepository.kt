@@ -101,6 +101,9 @@ object CareLinkRepository {
                 }
 
             }
+            .addOnFailureListener {
+                onResult(null,"Failed to retrieve List")
+            }
     }
 
     /** pending → active. Rules: only the patient, and only these 2 fields may change. */
