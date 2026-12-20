@@ -10,4 +10,9 @@
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>
 -->
+    <!-- Exclude local Room Database so sensitive data isn't backed up-->
+    <exclude domain="database" path="caresync_database" />
+    <!-- Exclude SQLite transaction files to avoid stale PENDING_SYNC restores -->
+    <exclude domain="database" path="caresync_database-wal" />
+    <exclude domain="database" path="caresync_database-shm" />
 </full-backup-content>
