@@ -1,9 +1,19 @@
 package com.caresync.app.data
 
+import com.caresync.app.data.model.Name
+import com.caresync.app.data.model.User
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.TimeZone
+
+
+// Result of checking for the signed-in user's profile (CARE-95)
+sealed class ProfileCheck {
+    data class Found(val role: UserRole) : ProfileCheck()
+    data object Missing : ProfileCheck()   // signed in, but users/{uid} doesn't exist → finish setup
+    data object Failed : ProfileCheck()    // couldn't tell (offline / error) → DON'T ask them to redo setup
+}
 
 /**
  * Saves and reads user profiles in the Firestore "users" collection (see ERD v2).
@@ -55,6 +65,46 @@ object UserRepository {
             .addOnFailureListener { onResult(null) }
     }
 
+    /**
+     * Checks whether the signed-in user has a profile (CARE-95).
+     * Unlike getRole(), this tells "no profile" apart from "couldn't check," so someone who's just
+     * offline is never sent to the setup screen.
+     */
+    fun checkProfile(onResult: (ProfileCheck) -> Unit) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return onResult(ProfileCheck.Failed)
+
+        db.collection("users").document(uid).get()
+            .addOnSuccessListener { doc ->
+                val result = when {
+                    // Only trust "doesn't exist" if the SERVER said so. A saved offline answer could be out of date.
+                    !doc.exists() && !doc.metadata.isFromCache -> ProfileCheck.Missing
+                    !doc.exists() -> ProfileCheck.Failed
+                    doc.getString("role") == "patient" -> ProfileCheck.Found(UserRole.PATIENT)
+                    doc.getString("role") == "caregiver" -> ProfileCheck.Found(UserRole.CAREGIVER)
+                    // Profile exists but the role is broken. Setup can't fix it (rules block changing role).
+                    else -> ProfileCheck.Failed
+                }
+                onResult(result)
+            }
+            .addOnFailureListener { onResult(ProfileCheck.Failed) }
+    }
+
+    /**
+     * Retrieves user's name. returns null if UID is not able to retrieve a user from Firestore
+     */
+    fun getName(onResult: (Name?) -> Unit){
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return onResult(null)
+
+        db.collection("users").document(uid).get()
+            .addOnSuccessListener { doc ->
+                // document should not be null cause we require a valid name
+                val user = doc.toObject(User::class.java)
+                onResult(user?.name)
+            }
+            .addOnFailureListener {
+                onResult(null)
+            }
+    }
     /**
      * Splits a full name into the ERD's first / middle / last format.
      * "Margaret Ann Smith" → { first: "Margaret", middle: "Ann", last: "Smith" }
