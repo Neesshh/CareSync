@@ -259,11 +259,11 @@ CareSync is licensed under the [MIT License](LICENSE).
 
 CareSync is built by Team 01 for Full Sail University's Software Development capstone.
 
-| Name | GitHub                                       | Role |
-|---|----------------------------------------------|---|
-| Albert | [@TagoeDev](https://github.com/TagoeDev)     | CI/CD, offline cache and sync, security review |
-| Blake | [@Spageetus](https://github.com/Spageetus) | Theme and branding, caregiver portal |
-| Jamel Mott Jr. | [@Neesshh](https://github.com/Neesshh)       | Authentication, caregiver linking, Firestore Security Rules |
+| Name | GitHub | Role |
+|---|---|---|
+| Albert Tagoe | [@tagoedev](https://github.com/tagoedev) | Offline-first local persistence and background sync layer (Room SQLite), and CI/CD DevOps |
+| Blake Hellenbrand | [@Spageetus](https://github.com/Spageetus) | Theme and branding, and the caregiver's Patient Select screen |
+| Jamel Mott Jr. | [@Neesshh](https://github.com/Neesshh) | Authentication, caregiver linking, Firestore Security Rules |
 | Miguel A. Cordova III | [@macordova3](https://github.com/macordova3) | Offline-first medication alarms and notifications (Android 13/14+ permissions, reboot recovery, Firestore sync, recurring rescheduling) and the Reminder Alert screen for logging doses |
 | Nelson | [@swolbroham](https://github.com/swolbroham) | Firestore data models (User, Medication, Schedule, DoseLog, Name) that the whole app is built on, user profile getters, and data model testing |
 ## Project Status
