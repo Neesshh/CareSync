@@ -17,5 +17,6 @@ data class AlarmItem (
     val scheduleId: String,
     val medicationName: String,
     val dosageText: String,
-    val triggerTimeMillis: Long
+    val triggerTimeMillis: Long,
+    val originalScheduledTimeMillis: Long? = null
 )

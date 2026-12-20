@@ -53,6 +53,9 @@ class AlarmScheduler(private val context: Context) {
             putExtra(AlarmReceiver.EXTRA_MEDICATION_NAME, item.medicationName)
             putExtra(AlarmReceiver.EXTRA_DOSAGE_TEXT, item.dosageText)
             putExtra(AlarmReceiver.EXTRA_TRIGGER_TIME_MILLIS, item.triggerTimeMillis)
+            item.originalScheduledTimeMillis?.let { originalMillis ->
+                putExtra(AlarmReceiver.EXTRA_ORIGINAL_SCHEDULED_TIME_MILLIS, originalMillis)
+            }
         }
 
         // scheduleId.hashCode() keeps each medication schedule from overwriting other PendingIntents.
