@@ -14,11 +14,17 @@ import com.google.firebase.Timestamp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-// Coordinates offline-first Room writes/reads with background Firestore synchronization
-class OfflineSyncRepository private constructor(context: Context) {
+// Interface for scheduling background syncs and logging completion
+interface SyncScheduler {
+    fun enqueue()
+    fun recordLastSynced()
+}
 
-    private val appContext = context.applicationContext
-    private val database = CareSyncDatabase.getInstance(appContext)
+// Coordinates offline-first Room writes/reads with background Firestore synchronization
+class OfflineSyncRepository internal constructor(
+    private val database: CareSyncDatabase,
+    private val syncScheduler: SyncScheduler
+) {
     private val medicationDao = database.medicationDao()
     private val scheduleDao = database.scheduleDao()
     private val doseLogDao = database.doseLogDao()
@@ -42,18 +48,32 @@ class OfflineSyncRepository private constructor(context: Context) {
         doseLogDao.observeForPatientInRange(patientId, startMillis, endMillis)
             .map { list -> list.map { it.toDomain() } }
 
+    // --- Startup / Sign-in Catch-up ---
+
+    // Checks Room for any leftover PENDING_SYNC records and queues a catch-up sync
+    suspend fun enqueuePendingSyncIfNeeded(): Boolean{
+        val hasPending = medicationDao.getPendingSync().isNotEmpty() ||
+                scheduleDao.getPendingSync().isNotEmpty() ||
+                doseLogDao.getPendingSync().isNotEmpty()
+
+        if (hasPending){
+            syncScheduler.enqueue()
+        }
+        return hasPending
+    }
+
     // --- Local-First Writes (Save to Room -> Queue WorkManager) ---
 
     // Saves a medication locally as PENDING_SYNC and queues background upload
     suspend fun saveMedicationOfflineFirst(medication: Medication) {
         medicationDao.upsert(MedicationEntity.fromDomain(medication, SyncStatus.PENDING_SYNC))
-        SyncWorker.enqueue(appContext)
+        syncScheduler.enqueue()
     }
 
     // Saves a schedule locally as PENDING_SYNC and queues background upload
     suspend fun saveScheduleOfflineFirst(schedule: Schedule) {
         scheduleDao.upsert(ScheduleEntity.fromDomain(schedule, SyncStatus.PENDING_SYNC))
-        SyncWorker.enqueue(appContext)
+        syncScheduler.enqueue()
     }
 
     // Records a dose (TAKE or SKIP) locally first, adjusts supply if taken, and queues upload
@@ -78,7 +98,7 @@ class OfflineSyncRepository private constructor(context: Context) {
             }
         }
 
-        SyncWorker.enqueue(appContext)
+        syncScheduler.enqueue()
     }
 
     // Reverts a taken or skipped dose back to scheduled if within the 15-minute undo window
@@ -111,7 +131,7 @@ class OfflineSyncRepository private constructor(context: Context) {
             }
         }
 
-        SyncWorker.enqueue(appContext)
+        syncScheduler.enqueue()
         return true
     }
 
@@ -126,7 +146,7 @@ class OfflineSyncRepository private constructor(context: Context) {
         if (safeToCache.isNotEmpty()) {
             medicationDao.upsertAll(safeToCache)
         }
-        SyncWorker.recordLastSynced(appContext)
+        syncScheduler.recordLastSynced()
     }
 
     // Merges incoming Firestore schedules into Room without overwriting pending local edits
@@ -138,7 +158,7 @@ class OfflineSyncRepository private constructor(context: Context) {
         if (safeToCache.isNotEmpty()) {
             scheduleDao.upsertAll(safeToCache)
         }
-        SyncWorker.recordLastSynced(appContext)
+        syncScheduler.recordLastSynced()
     }
 
     // Merges incoming Firestore dose logs into Room without overwriting pending local edits
@@ -150,17 +170,31 @@ class OfflineSyncRepository private constructor(context: Context) {
         if (safeToCache.isNotEmpty()) {
             doseLogDao.upsertAll(safeToCache)
         }
-        SyncWorker.recordLastSynced(appContext)
+        syncScheduler.recordLastSynced()
     }
 
     companion object {
         @Volatile
         private var INSTANCE: OfflineSyncRepository? = null
 
-        // Returns the singleton repository instance using applicationContext
+        // Returns the singleton repository instance wired to Room and SyncWorker
         fun getInstance(context: Context): OfflineSyncRepository {
+            val appContext = context.applicationContext
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: OfflineSyncRepository(context).also { INSTANCE = it }
+                // Default scheduler that delegates to SyncWorker
+                val realScheduler = object : SyncScheduler {
+                    override fun enqueue() {
+                        SyncWorker.enqueue(appContext)
+                    }
+
+                    override fun recordLastSynced() {
+                        SyncWorker.recordLastSynced(appContext)
+                    }
+                }
+                INSTANCE ?: OfflineSyncRepository(
+                    database = CareSyncDatabase.getInstance(appContext),
+                    syncScheduler = realScheduler
+                ).also { INSTANCE = it }
             }
         }
     }

@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.caresync.app.data.AuthRepository
+import com.caresync.app.data.OfflineSyncRepository
 import com.caresync.app.data.ProfileCheck
 import com.caresync.app.data.UserRepository
 import com.caresync.app.data.UserRole
@@ -185,6 +186,8 @@ fun CareSyncApp(
             // or reopened the app), check their profile. roleChecked lets us show "Loading..."
             // instead of the wrong screen while we wait.
             LaunchedEffect(Unit) {
+                // CARE-100: Catch-up sync for any leftover PENDING_SYNC rows on startup or sign-in
+                OfflineSyncRepository.getInstance(context).enqueuePendingSyncIfNeeded()
                 if (role == null) {
                     // CARE-95: tells "no profile" apart from "couldn't check" (offline)
                     UserRepository.checkProfile { result ->
