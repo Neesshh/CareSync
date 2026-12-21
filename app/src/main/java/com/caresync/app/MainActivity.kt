@@ -1,12 +1,6 @@
 package com.caresync.app
 
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
-import com.caresync.app.data.SignOutManager
-import kotlinx.coroutines.launch
-import com.caresync.app.ui.patient.CaregiverRequestsScreen
-import com.caresync.app.ui.caregiver.EnterCodeScreen
-import com.caresync.app.ui.home.NotificationPermissionPrompt
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,32 +8,42 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.caresync.app.data.AuthRepository
 import com.caresync.app.data.OfflineSyncRepository
 import com.caresync.app.data.ProfileCheck
+import com.caresync.app.data.SignOutManager
 import com.caresync.app.data.UserRepository
 import com.caresync.app.data.UserRole
 import com.caresync.app.data.model.Name
+import com.caresync.app.services.AlarmNotificationHelper
 import com.caresync.app.ui.auth.FinishProfileScreen
 import com.caresync.app.ui.auth.LoginScreen
 import com.caresync.app.ui.auth.ProfileLoadErrorScreen
 import com.caresync.app.ui.auth.SignUpScreen
+import com.caresync.app.ui.caregiver.CaregiverView
+import com.caresync.app.ui.caregiver.EnterCodeScreen
+import com.caresync.app.ui.home.NotificationPermissionPrompt
 import com.caresync.app.ui.home.PlaceholderHome
+import com.caresync.app.ui.patient.CaregiverRequestsScreen
 import com.caresync.app.ui.patient.LinkCaregiverScreen
-import com.caresync.app.ui.theme.CareSyncTheme
-import android.content.Intent
-import com.caresync.app.services.AlarmNotificationHelper
 import com.caresync.app.ui.patient.ReminderAlertData
 import com.caresync.app.ui.patient.ReminderAlertScreen
+import com.caresync.app.ui.theme.CareSyncTheme
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.launch
 
 
 /** App entry point. Sets the theme and shows CareSyncApp(), which handles which screen is visible. */
@@ -145,6 +149,8 @@ fun CareSyncApp(
     }
     var role by remember { mutableStateOf<UserRole?>(null) }          // null = don't know yet
     var roleChecked by remember { mutableStateOf(false) }             // true once we've asked Firestore
+    //TODO: figure out if this is the best place to store the selected user
+
     var name by remember { mutableStateOf<Name?>(null) }
 
     val context = LocalContext.current
@@ -205,28 +211,48 @@ fun CareSyncApp(
                     name = savedName
                 }
             }
-            PlaceholderHome(
-                name = name ?: Name(),
-                title = when {
-                    role == UserRole.PATIENT -> "Patient Home"
-                    role == UserRole.CAREGIVER -> "Caregiver Dashboard"
-                    !roleChecked -> "Loading..."
-                    else -> "Home (no profile found)"
-                },
-                onSignOut = signOut,
-                // CARE-31: only patients get the "Link a Caregiver" button
-                onLinkCaregiver = if (role == UserRole.PATIENT) {
-                    { screen = "linkCode" }
-                } else null,
-                // CARE-32: only caregivers get the "Enter Link Code" button
-                onEnterCode = if (role == UserRole.CAREGIVER) {
-                    { screen = "enterCode" }
-                } else null,
-                // CARE-97: only patients get the "Caregiver Requests" button
-                onViewRequests = if (role == UserRole.PATIENT) {
-                    { screen = "caregiverRequests" }
-                } else null
-            )
+
+            when(role) {
+                UserRole.CAREGIVER -> {
+                    val user = FirebaseAuth.getInstance().currentUser?.uid
+                    if(user != null) CaregiverView(user, onSignOut = signOut)
+                }
+
+                UserRole.PATIENT -> {
+                    PlaceholderHome(
+                        name = name ?: Name(),
+                        title = when {
+                            role == UserRole.PATIENT -> "Patient Home"
+                            role == UserRole.CAREGIVER -> "Caregiver Dashboard"
+                            !roleChecked -> "Loading..."
+                            else -> "Home (no profile found)"
+                        },
+                        onSignOut = signOut,
+                        // CARE-31: only patients get the "Link a Caregiver" button
+                        onLinkCaregiver = if (role == UserRole.PATIENT) {
+                            { screen = "linkCode" }
+                        } else null,
+                        // CARE-32: only caregivers get the "Enter Link Code" button
+                        onEnterCode = if (role == UserRole.CAREGIVER) {
+                            { screen = "enterCode" }
+                        } else null,
+                        // CARE-97: only patients get the "Caregiver Requests" button
+                        onViewRequests = if (role == UserRole.PATIENT) {
+                            { screen = "caregiverRequests" }
+                        } else null
+                    )
+                }
+
+                null -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                        )
+                    }
+
+                }
+            }
         }
 
         // CARE-31: patient shares a one-time code with their caregiver
@@ -249,7 +275,7 @@ fun CareSyncApp(
             onRetry = { roleChecked = false; screen = "home" },
             onSignOut = signOut
         )
-        
+
         // CARE-83: patient confirms or skips a medication dose from a tapped reminder notification
         "reminderAlert" -> {
             val alertData = pendingReminder
