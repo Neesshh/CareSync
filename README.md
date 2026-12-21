@@ -14,6 +14,7 @@ Medication reminders for seniors, with peace of mind for the people who care abo
 - [Important Limitations](#important-limitations)
 - [Installation](#installation)
 - [Architecture](#architecture)
+- [Technologies and APIs](#technologies-and-apis)
 - [Development Setup](#development-setup)
 - [License](#license)
 - [Contributors](#contributors)
@@ -32,6 +33,7 @@ CareSync is a dual-sided native Android app. The patient gets a simple, high-con
 - **Never miss a dose.** Medication alarms ring on time, even when the app is closed or the phone is locked
 - **Know exactly what to take.** Each reminder shows the medication name and dose, like "Low Dose Aspirin · 81 mg"
 - **One tap to log it.** Tapping a reminder opens a large, easy-to-read screen where you mark the dose as **Taken** or **Skipped**, even without internet
+- **Need a few more minutes?** Tap **Snooze 15 Min** and the reminder comes back in 15 minutes, still tied to the original dose time
 - **Reminders survive a restart.** If your phone turns off or reboots, your alarms come back on their own
 - **Works without internet.** Your medication schedule is saved on your phone, so reminders keep working offline and sync when you're back online
 - **You decide who helps.** Share a one-time 6-digit code with a family member or caregiver. Nobody can see your information until you approve them, and you can see their name and email before you say yes
@@ -39,7 +41,7 @@ CareSync is a dual-sided native Android app. The patient gets a simple, high-con
 ### For caregivers
 - **Connect with a code.** Enter the 6-digit code from the patient's app to send a link request
 - **Respectful by design.** Access only starts after the patient approves, so the patient stays in control
-- **Either side can step away.** A link can be ended by the patient or the caregiver, for example if family situations change
+- **Either side can step away.** A link can be ended by the patient or the caregiver, for example if family situations change (security rules ready; in-app button coming next)
 
 ### Built for seniors
 - Large buttons, big text, and a high-contrast color theme that's easy to read
@@ -107,6 +109,7 @@ CareSync is a native Android app that talks directly to Firebase. There's no sep
 - **Caregiver linking:** the patient's app creates a one-time code and stores only its SHA-256 hash in `careInvitations`. When a caregiver enters the code, one batch write creates a **pending** link in `careRelationships` and marks the code used. The Security Rules check both halves together. The patient then approves (active) or declines (revoked).
 - **Alarms:** medication schedules sync from Firestore into Android's `AlarmManager` (`setAlarmClock`), are saved locally, and are rescheduled after a reboot.
 - **Dose logging:** tapping a reminder deep-links into the Reminder Alert screen. Taken or Skipped is saved as a dose log (Room first, then Firestore), with one log ID per scheduled dose so the same dose can't be logged twice. A dose is only saved if the reminder belongs to the signed-in account.
+- **Snooze:** Snooze 15 Min schedules a one-time alarm under a separate key, so the recurring schedule isn't affected. When it rings, the reminder keeps the original dose time, so the dose log still matches the real scheduled dose.
 - **Offline support:** medications, schedules, and dose logs are cached in Room (SQLite). Changes made offline are uploaded by a WorkManager job once the connection returns.
 - **Sign-out cleanup:** one `SignOutManager` stops background sync, cancels alarms, clears leftover notifications, clears the Room cache, and then signs out.
 
@@ -122,7 +125,7 @@ CareSync is a native Android app that talks directly to Firebase. There's no sep
 - **Firebase Emulator Suite** (Auth, Firestore, Functions) and automatic sample data seeding (`DatabaseSeederTest`) let the team test without touching live data
 - **Continuous integration:** GitHub Actions runs the unit tests and builds a debug APK on every pull request, so broken code gets caught before it's merged
 
-### Technologies
+## Technologies and APIs
 
 | Area | What we used |
 |---|---|
@@ -132,7 +135,10 @@ CareSync is a native Android app that talks directly to Firebase. There's no sep
 | Database | Cloud Firestore |
 | Security | Firestore Security Rules |
 | Offline cache and sync | Room (SQLite), WorkManager, Kotlin Coroutines |
-| Alarms | Android AlarmManager (`setAlarmClock`), notifications |
+| Alarms | Android AlarmManager (`setAlarmClock`), BroadcastReceiver (reboot recovery) |
+| Notifications | Android NotificationManager / NotificationCompat, notification channels, deep-link PendingIntents |
+| Permissions | Android 13+ `POST_NOTIFICATIONS`, Android 14+ exact alarm (Alarms & reminders) |
+| Network status | Android ConnectivityManager |
 | Splash screen | AndroidX Core SplashScreen |
 | Local testing | Firebase Emulator Suite |
 | Backend functions | Cloud Functions for Firebase (Node.js), local emulator only for now |
@@ -259,13 +265,16 @@ CareSync is licensed under the [MIT License](LICENSE).
 
 CareSync is built by Team 01 for Full Sail University's Software Development capstone.
 
-| Name                  | GitHub | Role |
-|-----------------------|---|---|
-| Albert Tagoe          | [@tagoedev](https://github.com/tagoedev) | Offline-first local persistence and background sync layer (Room SQLite), and CI/CD DevOps |
-| Blake Hellenbrand     | [@Spageetus](https://github.com/Spageetus) | Theme and branding, and the caregiver's Patient Select screen |
-| Jamel Mott Jr.        | [@Neesshh](https://github.com/Neesshh) | Authentication, caregiver linking, Firestore Security Rules |
-| Miguel A. Cordova III | [@macordova3](https://github.com/macordova3) | Offline-first medication alarms and notifications (Android 13/14+ permissions, reboot recovery, Firestore sync, recurring rescheduling) and the Reminder Alert screen for logging doses |
-| Nelson Sung           | [@swolbroham](https://github.com/swolbroham) | Firestore data models (User, Medication, Schedule, DoseLog, Name) that the whole app is built on, user profile getters, and data model testing |
+| Name | GitHub | Role |
+|---|---|---|
+| Albert Tagoe | [@tagoedev](https://github.com/tagoedev) | Offline-first local persistence and background sync layer (Room SQLite), and CI/CD DevOps |
+| Blake Hellenbrand | [@Spageetus](https://github.com/Spageetus) | Theme and branding, and the caregiver's Patient Select screen |
+| Jamel Mott Jr. | [@Neesshh](https://github.com/Neesshh) | Authentication, caregiver linking, Firestore Security Rules |
+| Miguel A. Cordova III | [@macordova3](https://github.com/macordova3) | Offline-first medication alarms and notifications (Android 13/14+ permissions, reboot recovery, Firestore sync, recurring rescheduling), the Reminder Alert screen for logging doses, and 15-minute snooze |
+| Nelson Sung | [@swolbroham](https://github.com/swolbroham) | Firestore data models (User, Medication, Schedule, DoseLog, Name) that the whole app is built on, user profile getters, and data model testing |
+
+CareSync is maintained by Team CareSync.
+
 ## Project Status
 
 CareSync is in **Alpha** and under active development as a Full Sail University capstone project.
@@ -275,6 +284,7 @@ CareSync is in **Alpha** and under active development as a Full Sail University 
 - Caregiver linking: patient shares a one-time code, caregiver enters it, patient approves or declines
 - Medication alarms synced from the patient's schedule, firing even when the app is closed or the phone is locked, and restored after a reboot
 - Tapping a reminder opens a full-screen Reminder Alert to mark a dose as Taken or Skipped, which is saved as a dose log (works offline)
+- Snooze 15 Min on the Reminder Alert, keeping the original dose time
 - Offline cache with automatic sync when the connection returns
 - Signing out clears the patient's data, alarms, and notifications from the phone
 - Notification and alarm permission handling for Android 13+ and 14+
@@ -285,7 +295,6 @@ CareSync is in **Alpha** and under active development as a Full Sail University 
 - Caregiver dashboard and patient selection screen
 - Ending a care link from either side in the app
 - Adding medications and schedules in the app
-- Snoozing a reminder for 15 minutes
 - Caregiver missed-dose alerts
 
 ## Known Issues and Roadmap
