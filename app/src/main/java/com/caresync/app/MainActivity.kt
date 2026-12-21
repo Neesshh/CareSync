@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -207,35 +209,46 @@ fun CareSyncApp(
                 }
             }
 
-            //TODO: figure out why this is still showing the placeholder home
-            if(role == UserRole.CAREGIVER) {
-                //TODO: confirm if theres a different way I should do this
-                val user = FirebaseAuth.getInstance().currentUser?.uid
-                if(user != null) CaregiverView(user, onSignOut = signOut)
-            }
-            else {
-                PlaceholderHome(
-                    name = name ?: Name(),
-                    title = when {
-                        role == UserRole.PATIENT -> "Patient Home"
-                        role == UserRole.CAREGIVER -> "Caregiver Dashboard"
-                        !roleChecked -> "Loading..."
-                        else -> "Home (no profile found)"
-                    },
-                    onSignOut = signOut,
-                    // CARE-31: only patients get the "Link a Caregiver" button
-                    onLinkCaregiver = if (role == UserRole.PATIENT) {
-                        { screen = "linkCode" }
-                    } else null,
-                    // CARE-32: only caregivers get the "Enter Link Code" button
-                    onEnterCode = if (role == UserRole.CAREGIVER) {
-                        { screen = "enterCode" }
-                    } else null,
-                    // CARE-97: only patients get the "Caregiver Requests" button
-                    onViewRequests = if (role == UserRole.PATIENT) {
-                        { screen = "caregiverRequests" }
-                    } else null
-                )
+            when(role) {
+                UserRole.CAREGIVER -> {
+                    val user = FirebaseAuth.getInstance().currentUser?.uid
+                    if(user != null) CaregiverView(user, onSignOut = signOut)
+                }
+
+                UserRole.PATIENT -> {
+                    PlaceholderHome(
+                        name = name ?: Name(),
+                        title = when {
+                            role == UserRole.PATIENT -> "Patient Home"
+                            role == UserRole.CAREGIVER -> "Caregiver Dashboard"
+                            !roleChecked -> "Loading..."
+                            else -> "Home (no profile found)"
+                        },
+                        onSignOut = signOut,
+                        // CARE-31: only patients get the "Link a Caregiver" button
+                        onLinkCaregiver = if (role == UserRole.PATIENT) {
+                            { screen = "linkCode" }
+                        } else null,
+                        // CARE-32: only caregivers get the "Enter Link Code" button
+                        onEnterCode = if (role == UserRole.CAREGIVER) {
+                            { screen = "enterCode" }
+                        } else null,
+                        // CARE-97: only patients get the "Caregiver Requests" button
+                        onViewRequests = if (role == UserRole.PATIENT) {
+                            { screen = "caregiverRequests" }
+                        } else null
+                    )
+                }
+
+                null -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                        )
+                    }
+
+                }
             }
         }
 
