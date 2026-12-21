@@ -12,12 +12,46 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.caresync.app.data.local.CareSyncDatabase
 import com.caresync.app.data.local.SyncStatus
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import java.util.concurrent.TimeUnit
+
+// Classifies upload failures so each type maps cleanly
+internal enum class SyncErrorKind {
+    TRANSIENT,
+    AUTH_BLOCKED,
+    PERMANENT
+}
+
+// Helper to verify Firestore error codes directly
+internal fun classifyFirestoreCode(codeName: String): SyncErrorKind {
+    return when (codeName) {
+        "UNAVAILABLE",
+        "DEADLINE_EXCEEDED",
+        "RESOURCE_EXHAUSTED",
+        "ABORTED",
+        "INTERNAL" -> SyncErrorKind.TRANSIENT
+
+        "UNAUTHENTICATED" -> SyncErrorKind.AUTH_BLOCKED
+
+        "PERMISSION_DENIED",
+        "INVALID_ARGUMENT" -> SyncErrorKind.PERMANENT
+
+        else -> SyncErrorKind.PERMANENT
+    }
+}
+
+// Helper so unit tests can verify error classes without Firestore
+internal fun classifySyncError(e: Exception): SyncErrorKind {
+    if (e !is FirebaseFirestoreException) {
+        return SyncErrorKind.TRANSIENT
+    }
+    return classifyFirestoreCode(e.code.name)
+}
 
 // Background worker that pushes unsynced local Room rows to Firestore once internet returns
 class SyncWorker(
@@ -29,9 +63,15 @@ class SyncWorker(
     private val firestore = FirebaseFirestore.getInstance()
 
     // Uploads pending medications, schedules, and dose logs in order
-    // retries only on transient errors up to MAX_RETRY_ATTEMPTS
+    // Retries only on transient errors up to MAX_RETRY_ATTEMPTS
     override suspend fun doWork(): Result {
+        // Signed-out state leaves all local rows as PENDING_SYNC and stops without retrying
+        if (FirebaseAuth.getInstance().currentUser == null) {
+            return Result.failure()
+        }
+
         var hasTransientFailure = false
+        var hasAuthFailure = false
         var hasPermanentFailure = false
 
         // 1. Push pending medications
@@ -45,14 +85,24 @@ class SyncWorker(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (isTransientError(e)) {
-                    database.medicationDao()
-                        .updateSyncStatus(entity.medicationId, SyncStatus.PENDING_SYNC)
-                    hasTransientFailure = true
-                } else {
-                    database.medicationDao()
-                        .updateSyncStatus(entity.medicationId, SyncStatus.SYNC_FAILED)
-                    hasPermanentFailure = true
+                when (classifySyncError(e)) {
+                    SyncErrorKind.TRANSIENT -> {
+                        database.medicationDao()
+                            .updateSyncStatus(entity.medicationId, SyncStatus.PENDING_SYNC)
+                        hasTransientFailure = true
+                    }
+
+                    SyncErrorKind.AUTH_BLOCKED -> {
+                        database.medicationDao()
+                            .updateSyncStatus(entity.medicationId, SyncStatus.PENDING_SYNC)
+                        hasAuthFailure = true
+                    }
+
+                    SyncErrorKind.PERMANENT -> {
+                        database.medicationDao()
+                            .updateSyncStatus(entity.medicationId, SyncStatus.SYNC_FAILED)
+                        hasPermanentFailure = true
+                    }
                 }
             }
         }
@@ -68,14 +118,24 @@ class SyncWorker(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (isTransientError(e)) {
-                    database.scheduleDao()
-                        .updateSyncStatus(entity.scheduleId, SyncStatus.PENDING_SYNC)
-                    hasTransientFailure = true
-                } else {
-                    database.scheduleDao()
-                        .updateSyncStatus(entity.scheduleId, SyncStatus.SYNC_FAILED)
-                    hasPermanentFailure = true
+                when (classifySyncError(e)) {
+                    SyncErrorKind.TRANSIENT -> {
+                        database.scheduleDao()
+                            .updateSyncStatus(entity.scheduleId, SyncStatus.PENDING_SYNC)
+                        hasTransientFailure = true
+                    }
+
+                    SyncErrorKind.AUTH_BLOCKED -> {
+                        database.scheduleDao()
+                            .updateSyncStatus(entity.scheduleId, SyncStatus.PENDING_SYNC)
+                        hasAuthFailure = true
+                    }
+
+                    SyncErrorKind.PERMANENT -> {
+                        database.scheduleDao()
+                            .updateSyncStatus(entity.scheduleId, SyncStatus.SYNC_FAILED)
+                        hasPermanentFailure = true
+                    }
                 }
             }
         }
@@ -91,17 +151,30 @@ class SyncWorker(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (isTransientError(e)) {
-                    database.doseLogDao().updateSyncStatus(entity.logId, SyncStatus.PENDING_SYNC)
-                    hasTransientFailure = true
-                } else {
-                    database.doseLogDao().updateSyncStatus(entity.logId, SyncStatus.SYNC_FAILED)
-                    hasPermanentFailure = true
+                when (classifySyncError(e)) {
+                    SyncErrorKind.TRANSIENT -> {
+                        database.doseLogDao()
+                            .updateSyncStatus(entity.logId, SyncStatus.PENDING_SYNC)
+                        hasTransientFailure = true
+                    }
+
+                    SyncErrorKind.AUTH_BLOCKED -> {
+                        database.doseLogDao()
+                            .updateSyncStatus(entity.logId, SyncStatus.PENDING_SYNC)
+                        hasAuthFailure = true
+                    }
+
+                    SyncErrorKind.PERMANENT -> {
+                        database.doseLogDao()
+                            .updateSyncStatus(entity.logId, SyncStatus.SYNC_FAILED)
+                        hasPermanentFailure = true
+                    }
                 }
             }
         }
 
         return when {
+            hasAuthFailure -> Result.failure()
             hasTransientFailure && runAttemptCount < MAX_RETRY_ATTEMPTS -> Result.retry()
             hasTransientFailure || hasPermanentFailure -> Result.failure()
             else -> {
@@ -109,20 +182,6 @@ class SyncWorker(
                 Result.success()
             }
         }
-    }
-
-    // Distinguishes temporary network/server issues from permanent rejections
-    private fun isTransientError(e: Exception): Boolean {
-        if (e !is FirebaseFirestoreException) {
-            return true
-        }
-
-        val code = e.code
-        return code == FirebaseFirestoreException.Code.UNAVAILABLE ||
-                code == FirebaseFirestoreException.Code.DEADLINE_EXCEEDED ||
-                code == FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED ||
-                code == FirebaseFirestoreException.Code.ABORTED ||
-                code == FirebaseFirestoreException.Code.INTERNAL
     }
 
     companion object {
